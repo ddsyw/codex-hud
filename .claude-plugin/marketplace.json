@@ -1,17 +1,17 @@
 {
   "name": "codex-hud",
   "owner": {
-    "name": "codex-hud"
+    "name": "ddsyw"
   },
   "metadata": {
     "description": "Companion multi-line HUD for Codex CLI",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "codex-hud",
       "source": "./",
-      "description": "Live companion HUD for Codex sessions: context, tools, agents, plan progress",
+      "description": "Live companion HUD for Codex sessions: context, tools, agents, plan progress, MCP/skills",
       "category": "monitoring",
       "tags": [
         "hud",

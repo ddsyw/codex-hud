@@ -63,19 +63,45 @@ Formatting mirrors claude-hud:
 
 ## Install
 
+### Remote (recommended for other users)
+
 ```bash
-./scripts/install-local.sh full
-# or essential:
-./scripts/install-local.sh essential --native-statusline
+# 1) Add marketplace
+codex plugin marketplace add ddsyw/codex-hud
+
+# 2) Install plugin
+codex plugin add codex-hud@codex-hud
+
+# 3) Setup config (+ optional native single-line statusline)
+PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
+node "$PLUGIN_ROOT/dist/src/index.js" setup --preset essential --native-statusline
+
+# 4) Start companion multi-line HUD
+node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
+# or:
+# "$PLUGIN_ROOT/scripts/tmux-hud.sh"
 ```
 
-Manual:
+In a Codex session you can also ask: `use codex-hud-setup` / `configure codex-hud`.
+
+> Codex has no Claude-style multi-line statusline API. Plugin install enables skills + config;
+> multi-line HUD still runs as a companion process (`watch` / tmux).
+
+### Local (developers)
+
+```bash
+./scripts/install-local.sh essential --native-statusline
+# or full:
+./scripts/install-local.sh full --native-statusline
+```
+
+Manual local:
 
 ```bash
 npm install && npm run build
 codex plugin marketplace add "$PWD"
 codex plugin add codex-hud@codex-hud
-node dist/src/index.js setup --preset full --native-statusline --language zh
+node dist/src/index.js setup --preset essential --native-statusline --language zh
 ```
 
 ## Usage
