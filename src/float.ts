@@ -1,6 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.js';
@@ -22,6 +21,11 @@ export interface FloatOptions {
   worker?: boolean;
   /** Keep attached to current terminal (debug). */
   foreground?: boolean;
+}
+
+interface FloatPidState {
+  worker?: number;
+  ui?: number;
 }
 
 function packageRoot(): string {
@@ -93,27 +97,133 @@ function ensureMacBinary(env: NodeJS.ProcessEnv): string {
   return out;
 }
 
-function stopExisting(env: NodeJS.ProcessEnv): void {
+function parsePidState(raw: string): FloatPidState {
+  const text = raw.trim();
+  if (!text) return {};
+  if (text.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(text) as FloatPidState;
+      return {
+        worker: Number.isFinite(Number(parsed.worker)) ? Number(parsed.worker) : undefined,
+        ui: Number.isFinite(Number(parsed.ui)) ? Number(parsed.ui) : undefined,
+      };
+    } catch {
+      return {};
+    }
+  }
+  const pid = Number(text.split(/\s+/)[0]);
+  return Number.isFinite(pid) && pid > 0 ? { worker: pid } : {};
+}
+
+function readPidState(env: NodeJS.ProcessEnv): FloatPidState {
   const file = pidPath(env);
   try {
-    if (!fs.existsSync(file)) return;
-    const raw = fs.readFileSync(file, 'utf8').trim();
-    const pid = Number(raw);
-    if (Number.isFinite(pid) && pid > 0) {
-      try {
-        process.kill(pid, 'SIGTERM');
-      } catch {
-        // already gone
-      }
-    }
-    fs.unlinkSync(file);
+    if (!fs.existsSync(file)) return {};
+    return parsePidState(fs.readFileSync(file, 'utf8'));
   } catch {
-    // ignore
+    return {};
   }
 }
 
-function writePid(env: NodeJS.ProcessEnv): void {
-  fs.writeFileSync(pidPath(env), `${process.pid}\n`, { encoding: 'utf8', mode: 0o600 });
+function writePidState(env: NodeJS.ProcessEnv, state: FloatPidState): void {
+  fs.writeFileSync(pidPath(env), `${JSON.stringify(state)}\n`, { encoding: 'utf8', mode: 0o600 });
+}
+
+function killPid(pid: number | undefined, signal: NodeJS.Signals | number = 'SIGTERM'): void {
+  if (!pid || !Number.isFinite(pid) || pid <= 0) return;
+  try {
+    process.kill(pid, signal);
+  } catch {
+    // already gone or not permitted
+  }
+}
+
+function sleepSync(ms: number): void {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    // short busy-wait; stop path only
+  }
+}
+
+function listProcessCommands(): Array<{ pid: number; command: string }> {
+  try {
+    const result = spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' });
+    if (result.status !== 0 || !result.stdout) return [];
+    const out: Array<{ pid: number; command: string }> = [];
+    for (const line of result.stdout.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const match = trimmed.match(/^(\d+)\s+(.*)$/);
+      if (!match) continue;
+      const pid = Number(match[1]);
+      if (!Number.isFinite(pid) || pid <= 0) continue;
+      out.push({ pid, command: match[2] });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function isFloatUiProcess(command: string): boolean {
+  // Compiled mac overlay, or python fallback host.
+  if (/(?:^|\/)float-hud-macos(?:\s|$)/.test(command)) return true;
+  if (/(?:^|\s)(?:python3?|python)\s+.*float-hud\.py(?:\s|$)/.test(command)) return true;
+  return false;
+}
+
+function isFloatWorkerProcess(command: string): boolean {
+  // Require node + index.js + float --worker so shell wrappers are not matched.
+  return /(?:^|\/)node(?:\s+).*index\.js\s+float\s+--worker(?:\s|$)/.test(command);
+}
+
+/** Best-effort cleanup for orphaned UI/worker processes left without a pid file. */
+function killOrphanFloatProcesses(env: NodeJS.ProcessEnv, opts: { includeWorkers?: boolean } = {}): void {
+  const self = process.pid;
+  const includeWorkers = opts.includeWorkers ?? false;
+  const seen = new Set<number>();
+
+  for (const proc of listProcessCommands()) {
+    if (proc.pid === self || seen.has(proc.pid)) continue;
+    const hitUi = isFloatUiProcess(proc.command);
+    const hitWorker = includeWorkers && isFloatWorkerProcess(proc.command);
+    if (!hitUi && !hitWorker) continue;
+    seen.add(proc.pid);
+    killPid(proc.pid, 'SIGTERM');
+  }
+
+  sleepSync(60);
+  for (const pid of seen) {
+    killPid(pid, 'SIGKILL');
+  }
+}
+
+export function stopExisting(
+  env: NodeJS.ProcessEnv = process.env,
+  opts: { includeWorkers?: boolean } = {},
+): void {
+  const file = pidPath(env);
+  const state = readPidState(env);
+  const self = process.pid;
+  const includeWorkers = opts.includeWorkers ?? !process.argv.includes('--worker');
+
+  // Prefer graceful shutdown of the worker first (it owns the UI child).
+  if (state.worker && state.worker !== self) killPid(state.worker, 'SIGTERM');
+  if (state.ui && state.ui !== self) killPid(state.ui, 'SIGTERM');
+
+  // Give handlers a moment, then force-kill leftovers.
+  sleepSync(80);
+  if (state.worker && state.worker !== self) killPid(state.worker, 'SIGKILL');
+  if (state.ui && state.ui !== self) killPid(state.ui, 'SIGKILL');
+
+  // Orphans from older builds / crashed workers.
+  killOrphanFloatProcesses(env, { includeWorkers });
+
+  try {
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  } catch {
+    // ignore
+  }
 }
 
 function entryScriptPath(): string {
@@ -153,20 +263,14 @@ export async function floatHud(options: FloatOptions = {}): Promise<void> {
     process.stdout.write(
       `codex-hud floating window started (pid ${child.pid ?? '?'})\n` +
         `No Terminal UI needed — look for the glass overlay near the top-right.\n` +
-        `Stop: node ${entryScriptPath()} float --stop\n`,
+        `Close with the × button, Esc, ⌘W, or: node ${entryScriptPath()} float --stop\n`,
     );
-    return;
-  }
-
-  if ((options as { stop?: boolean }).stop) {
-    stopExisting(env);
-    process.stdout.write('codex-hud floating window stopped\n');
     return;
   }
 
   // Worker / foreground path
   stopExisting(env);
-  writePid(env);
+  writePidState(env, { worker: process.pid });
 
   const config = options.config ?? loadConfig(env);
   const intervalMs = options.intervalMs ?? config.refreshMs ?? 300;
@@ -192,12 +296,20 @@ export async function floatHud(options: FloatOptions = {}): Promise<void> {
     });
   }
 
+  writePidState(env, { worker: process.pid, ui: child.pid });
+
   let closed = false;
   const cleanup = () => {
     if (closed) return;
     closed = true;
     try {
       if (child.pid && !child.killed) child.kill('SIGTERM');
+    } catch {
+      // ignore
+    }
+    sleepSync(50);
+    try {
+      if (child.pid) child.kill('SIGKILL');
     } catch {
       // ignore
     }

@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import WebKit
 
-final class HudViewController: NSViewController, WKNavigationDelegate {
+final class HudViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHandler {
   private let webView: WKWebView
   private let fileURL: URL
   private var lastMtime: Date?
@@ -12,14 +12,21 @@ final class HudViewController: NSViewController, WKNavigationDelegate {
     self.fileURL = fileURL
     let config = WKWebViewConfiguration()
     config.suppressesIncrementalRendering = true
+    let userController = WKUserContentController()
+    config.userContentController = userController
     let wv = WKWebView(frame: .zero, configuration: config)
     wv.setValue(false, forKey: "drawsBackground")
     wv.navigationDelegate = nil
     self.webView = wv
     super.init(nibName: nil, bundle: nil)
+    userController.add(self, name: "hud")
   }
 
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  deinit {
+    webView.configuration.userContentController.removeScriptMessageHandler(forName: "hud")
+  }
 
   override func loadView() {
     view = NSView(frame: NSRect(x: 0, y: 0, width: 380, height: 280))
@@ -44,6 +51,13 @@ final class HudViewController: NSViewController, WKNavigationDelegate {
     }
   }
 
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    let body = String(describing: message.body).lowercased()
+    if message.name == "hud", body.contains("close") {
+      NSApp.terminate(nil)
+    }
+  }
+
   private func reloadIfNeeded(force: Bool) {
     let values = try? fileURL.resourceValues(forKeys: [.contentModificationDateKey])
     let mtime = values?.contentModificationDate
@@ -59,6 +73,11 @@ final class HudViewController: NSViewController, WKNavigationDelegate {
 final class HudPanel: NSPanel {
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { false }
+
+  override func mouseDown(with event: NSEvent) {
+    makeKeyAndOrderFront(nil)
+    super.mouseDown(with: event)
+  }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -84,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     panel.level = .floating
     panel.isFloatingPanel = true
     panel.hidesOnDeactivate = false
-    panel.becomesKeyOnlyIfNeeded = true
+    panel.becomesKeyOnlyIfNeeded = false
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = true
@@ -114,14 +133,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
         return nil
       }
-      if event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "w" {
+      if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "w" {
         NSApp.terminate(nil)
         return nil
       }
       return event
     }
 
-    // Keep process alive while panel is visible; exit when closed.
     NotificationCenter.default.addObserver(
       forName: NSWindow.willCloseNotification,
       object: panel,

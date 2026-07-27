@@ -1,10 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
-import { resolveFloatScript } from '../src/float.js';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { resolveFloatScript, stopExisting } from '../src/float.js';
 test('resolveFloatScript finds repo scripts/float-hud.py', () => {
     const script = resolveFloatScript(process.env);
     assert.ok(fs.existsSync(script));
     assert.ok(script.endsWith('float-hud.py'));
+});
+test('stopExisting removes stale pid file without throwing', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-hud-float-'));
+    const env = { ...process.env, HOME: home, CODEX_HOME: path.join(home, '.codex') };
+    const runtime = path.join(home, '.codex', 'plugins', 'codex-hud', 'runtime');
+    fs.mkdirSync(runtime, { recursive: true });
+    const pidFile = path.join(runtime, 'float.pid');
+    fs.writeFileSync(pidFile, JSON.stringify({ worker: 99999999, ui: 99999998 }) + '\n');
+    stopExisting(env);
+    assert.equal(fs.existsSync(pidFile), false);
 });
 //# sourceMappingURL=float.test.js.map

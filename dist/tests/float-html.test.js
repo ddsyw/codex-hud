@@ -25,5 +25,7 @@ test('renderFloatHtml includes model and context bar markup', () => {
     assert.match(html, /shell|Shell/i);
     assert.match(html, /browser/);
     assert.match(html, /class="card"/);
+    assert.match(html, /class="close"/);
+    assert.match(html, /messageHandlers\.hud/);
 });
 //# sourceMappingURL=float-html.test.js.map

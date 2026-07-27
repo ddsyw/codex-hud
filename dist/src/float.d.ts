@@ -13,6 +13,9 @@ export interface FloatOptions {
     foreground?: boolean;
 }
 export declare function resolveFloatScript(env?: NodeJS.ProcessEnv): string;
+export declare function stopExisting(env?: NodeJS.ProcessEnv, opts?: {
+    includeWorkers?: boolean;
+}): void;
 /**
  * Launch floating HUD.
  * Default: detach to background (no Terminal window needed after start).

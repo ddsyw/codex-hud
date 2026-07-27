@@ -148,6 +148,7 @@ export function renderFloatHtml(state: HudState, now = Date.now()): string {
       0 2px 8px rgba(0,0,0,0.2);
   }
   .card {
+    position: relative;
     border-radius: 17px;
     background:
       radial-gradient(120% 80% at 0% 0%, rgba(52,211,153,0.12), transparent 55%),
@@ -239,11 +240,24 @@ export function renderFloatHtml(state: HudState, now = Date.now()): string {
     color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums;
   }
   .empty { color: var(--faint); font-size: 12px; padding: 8px 0 2px; }
+
+  .close {
+    position: absolute; top: 10px; right: 10px; z-index: 5;
+    width: 22px; height: 22px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06);
+    color: rgba(243,245,247,0.78);
+    font: 600 13px/20px ui-sans-serif, system-ui, sans-serif;
+    text-align: center; cursor: pointer; user-select: none;
+  }
+  .close:hover { background: rgba(251,113,133,0.22); color: #fecdd3; border-color: rgba(251,113,133,0.35); }
 </style>
 </head>
 <body>
   <div class="shell">
     <div class="card">
+      <div class="close" title="Close (Esc)" role="button" aria-label="Close"
+           onclick="try{window.webkit.messageHandlers.hud.postMessage('close')}catch(e){}">×</div>
       <div class="top">
         <div class="brand">
           <div class="dot"></div>
@@ -311,6 +325,13 @@ export function renderFloatHtml(state: HudState, now = Date.now()): string {
       </div>
     </div>
   </div>
+<script>
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'w')) {
+    try { window.webkit.messageHandlers.hud.postMessage('close'); } catch (_) {}
+  }
+});
+</script>
 </body>
 </html>`;
 }
