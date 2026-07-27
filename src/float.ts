@@ -1,10 +1,13 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.js';
-import { buildFrame, isHudDisabled } from './watch.js';
+import { renderFloatHtml } from './float-html.js';
+import { collectHudState } from './hud-state.js';
+import { getPluginDir } from './paths.js';
+import { isHudDisabled } from './watch.js';
 import type { HudConfig } from './types.js';
 
 export interface FloatOptions {
@@ -15,37 +18,112 @@ export interface FloatOptions {
   env?: NodeJS.ProcessEnv;
   width?: number;
   noGit?: boolean;
+  /** Internal background worker (feeds HTML + hosts window). */
+  worker?: boolean;
+  /** Keep attached to current terminal (debug). */
+  foreground?: boolean;
 }
 
 function packageRoot(): string {
-  // dist/src/float.js -> repo root
   const here = path.dirname(fileURLToPath(import.meta.url));
   return path.resolve(here, '..', '..');
+}
+
+function runtimeDir(env: NodeJS.ProcessEnv): string {
+  const dir = path.join(getPluginDir(env), 'runtime');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return dir;
+}
+
+function pidPath(env: NodeJS.ProcessEnv): string {
+  return path.join(runtimeDir(env), 'float.pid');
+}
+
+function htmlPath(env: NodeJS.ProcessEnv): string {
+  return path.join(runtimeDir(env), 'float.html');
 }
 
 export function resolveFloatScript(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.CODEX_HUD_FLOAT_SCRIPT?.trim();
   if (override && fs.existsSync(override)) return override;
-
   const candidates = [
     path.join(packageRoot(), 'scripts', 'float-hud.py'),
-    // plugin cache layout: <plugin>/dist/src + <plugin>/scripts
-    path.join(packageRoot(), '..', 'scripts', 'float-hud.py'),
+    path.join(packageRoot(), 'scripts', 'float-hud-macos.swift'),
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
   }
-  throw new Error(
-    'float-hud.py not found. Reinstall codex-hud or set CODEX_HUD_FLOAT_SCRIPT to the script path.',
-  );
+  throw new Error('float UI script not found');
 }
 
-function whichPython(env: NodeJS.ProcessEnv): string {
-  const override = env.CODEX_HUD_PYTHON?.trim();
-  if (override) return override;
-  return process.platform === 'win32' ? 'python' : 'python3';
+function resolveSwiftSource(env: NodeJS.ProcessEnv): string | null {
+  const override = env.CODEX_HUD_FLOAT_SWIFT?.trim();
+  if (override && fs.existsSync(override)) return override;
+  const p = path.join(packageRoot(), 'scripts', 'float-hud-macos.swift');
+  return fs.existsSync(p) ? p : null;
 }
 
+function ensureMacBinary(env: NodeJS.ProcessEnv): string {
+  const src = resolveSwiftSource(env);
+  if (!src) throw new Error('float-hud-macos.swift missing');
+  const out = path.join(runtimeDir(env), 'float-hud-macos');
+  let needsBuild = !fs.existsSync(out);
+  if (!needsBuild) {
+    const s = fs.statSync(src).mtimeMs;
+    const o = fs.statSync(out).mtimeMs;
+    needsBuild = s > o;
+  }
+  if (needsBuild) {
+    const result = spawnSync(
+      'swiftc',
+      ['-O', '-o', out, src, '-framework', 'AppKit', '-framework', 'WebKit'],
+      { encoding: 'utf8' },
+    );
+    if (result.status !== 0) {
+      throw new Error(
+        `Failed to build macOS float window:\n${result.stderr || result.stdout || 'swiftc error'}`,
+      );
+    }
+    try {
+      fs.chmodSync(out, 0o755);
+    } catch {
+      // ignore
+    }
+  }
+  return out;
+}
+
+function stopExisting(env: NodeJS.ProcessEnv): void {
+  const file = pidPath(env);
+  try {
+    if (!fs.existsSync(file)) return;
+    const raw = fs.readFileSync(file, 'utf8').trim();
+    const pid = Number(raw);
+    if (Number.isFinite(pid) && pid > 0) {
+      try {
+        process.kill(pid, 'SIGTERM');
+      } catch {
+        // already gone
+      }
+    }
+    fs.unlinkSync(file);
+  } catch {
+    // ignore
+  }
+}
+
+function writePid(env: NodeJS.ProcessEnv): void {
+  fs.writeFileSync(pidPath(env), `${process.pid}\n`, { encoding: 'utf8', mode: 0o600 });
+}
+
+function entryScriptPath(): string {
+  return fileURLToPath(new URL('./index.js', import.meta.url));
+}
+
+/**
+ * Launch floating HUD.
+ * Default: detach to background (no Terminal window needed after start).
+ */
 export async function floatHud(options: FloatOptions = {}): Promise<void> {
   const env = options.env ?? process.env;
   if (isHudDisabled(env)) {
@@ -53,28 +131,65 @@ export async function floatHud(options: FloatOptions = {}): Promise<void> {
     return;
   }
 
-  const script = resolveFloatScript(env);
-  const python = whichPython(env);
-  const framePath = path.join(os.tmpdir(), `codex-hud-float-${process.pid}.txt`);
+  // Parent launcher: spawn detached worker and exit.
+  if (!options.worker && !options.foreground) {
+    stopExisting(env);
+    const args = [
+      entryScriptPath(),
+      'float',
+      '--worker',
+      ...(options.cwd ? ['--cwd', options.cwd] : []),
+      ...(options.session ? ['--session', options.session] : []),
+      ...(options.intervalMs ? ['--interval-ms', String(options.intervalMs)] : []),
+      ...(options.width ? ['--width', String(options.width)] : []),
+      ...(options.noGit ? ['--no-git'] : []),
+    ];
+    const child = spawn(process.execPath, args, {
+      detached: true,
+      stdio: 'ignore',
+      env,
+    });
+    child.unref();
+    process.stdout.write(
+      `codex-hud floating window started (pid ${child.pid ?? '?'})\n` +
+        `No Terminal UI needed — look for the glass overlay near the top-right.\n` +
+        `Stop: node ${entryScriptPath()} float --stop\n`,
+    );
+    return;
+  }
+
+  if ((options as { stop?: boolean }).stop) {
+    stopExisting(env);
+    process.stdout.write('codex-hud floating window stopped\n');
+    return;
+  }
+
+  // Worker / foreground path
+  stopExisting(env);
+  writePid(env);
+
   const config = options.config ?? loadConfig(env);
   const intervalMs = options.intervalMs ?? config.refreshMs ?? 300;
-  const width = options.width ?? config.maxWidth ?? 52;
-
-  fs.writeFileSync(framePath, 'starting…\n', 'utf8');
+  const frameFile = htmlPath(env);
+  fs.writeFileSync(frameFile, renderFloatHtml(await collectHudState({ ...options, config, env })), 'utf8');
 
   let child: ChildProcess;
-  try {
-    child = spawn(python, [script, framePath], {
-      env: {
-        ...env,
-        CODEX_HUD_FLOAT_POLL_MS: String(Math.max(100, Math.min(intervalMs, 1000))),
-        CODEX_HUD_FLOAT_WIDTH: String(width),
-      },
-      stdio: ['ignore', 'inherit', 'inherit'],
+  if (process.platform === 'darwin') {
+    const bin = ensureMacBinary(env);
+    child = spawn(bin, [frameFile], {
+      detached: false,
+      stdio: 'ignore',
+      env,
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new Error(`Failed to launch float window via ${python}: ${message}`);
+  } else {
+    // Linux fallback: polished-enough tk window reading HTML as text is weak;
+    // keep python path reading a .txt sidecar for non-mac.
+    const textFile = frameFile.replace(/\.html$/, '.txt');
+    const py = path.join(packageRoot(), 'scripts', 'float-hud.py');
+    child = spawn(process.platform === 'win32' ? 'python' : 'python3', [py, textFile], {
+      stdio: 'ignore',
+      env: { ...env, CODEX_HUD_FLOAT_POLL_MS: String(intervalMs) },
+    });
   }
 
   let closed = false;
@@ -87,36 +202,9 @@ export async function floatHud(options: FloatOptions = {}): Promise<void> {
       // ignore
     }
     try {
-      fs.unlinkSync(framePath);
+      fs.unlinkSync(pidPath(env));
     } catch {
       // ignore
-    }
-  };
-
-  child.on('exit', () => {
-    cleanup();
-    process.exitCode = process.exitCode ?? 0;
-  });
-
-  const writeFrame = async () => {
-    if (closed) return;
-    try {
-      // reload config each tick so configure --preset applies live
-      const liveConfig = loadConfig(env);
-      const frame = await buildFrame({
-        cwd: options.cwd,
-        session: options.session,
-        config: liveConfig,
-        env,
-        color: false,
-        width,
-        noGit: options.noGit,
-      });
-      const payload = frame.trimEnd() + '\n';
-      fs.writeFileSync(framePath, payload, 'utf8');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      fs.writeFileSync(framePath, `codex-hud error:\n${message}\n`, 'utf8');
     }
   };
 
@@ -129,9 +217,41 @@ export async function floatHud(options: FloatOptions = {}): Promise<void> {
     process.exit(0);
   });
 
-  await writeFrame();
+  const tick = async () => {
+    if (closed) return;
+    try {
+      const live = loadConfig(env);
+      const state = await collectHudState({
+        cwd: options.cwd,
+        session: options.session,
+        config: live,
+        env,
+        noGit: options.noGit,
+      });
+      fs.writeFileSync(frameFile, renderFloatHtml(state), 'utf8');
+      if (process.platform !== 'darwin') {
+        const textFile = frameFile.replace(/\.html$/, '.txt');
+        // plain fallback: strip tags roughly for py window
+        const plain = renderFloatHtml(state)
+          .replace(/<style[\s\S]*?<\/style>/gi, '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        fs.writeFileSync(textFile, plain + '\n', 'utf8');
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      fs.writeFileSync(
+        frameFile,
+        `<html><body style="font-family:sans-serif;background:#111;color:#f88;padding:16px">codex-hud error<br/>${message}</body></html>`,
+        'utf8',
+      );
+    }
+  };
+
+  await tick();
   const timer = setInterval(() => {
-    void writeFrame();
+    void tick();
   }, intervalMs);
 
   await new Promise<void>((resolve) => {
@@ -141,4 +261,8 @@ export async function floatHud(options: FloatOptions = {}): Promise<void> {
       resolve();
     });
   });
+}
+
+export async function stopFloatHud(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  stopExisting(env);
 }

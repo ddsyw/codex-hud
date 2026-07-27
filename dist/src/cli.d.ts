@@ -13,6 +13,9 @@ export interface CliArgs {
     language?: string;
     layout?: 'expanded' | 'compact';
     interactive?: boolean;
+    worker?: boolean;
+    foreground?: boolean;
+    stop?: boolean;
 }
 export declare function parseArgs(argv: string[]): CliArgs;
 export declare function helpText(): string;

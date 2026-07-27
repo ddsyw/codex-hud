@@ -6,7 +6,7 @@ import { stdin as input, stdout as output } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { applyPreset, loadConfig, saveConfig } from './config.js';
 import { patchNativeStatusLine } from './native-statusline.js';
-import { floatHud } from './float.js';
+import { floatHud, stopFloatHud } from './float.js';
 import { buildFrame, isHudDisabled, watchHud } from './watch.js';
 import { shouldUseColor } from './render/colors.js';
 import { resolveLanguage } from './i18n/labels.js';
@@ -73,6 +73,16 @@ export function parseArgs(argv) {
             case '-i':
                 out.interactive = true;
                 break;
+            case '--worker':
+                out.worker = true;
+                break;
+            case '--foreground':
+            case '-f':
+                out.foreground = true;
+                break;
+            case '--stop':
+                out.stop = true;
+                break;
             case '--help':
             case '-h':
                 out.command = 'help';
@@ -90,13 +100,16 @@ Usage:
   codex-hud once  [--cwd <path>] [--session <id|path>] [--no-color]
   codex-hud watch [--cwd <path>] [--session <id|path>] [--interval-ms 300]
   codex-hud float [--cwd <path>] [--session <id|path>] [--interval-ms 300]
+                  [--foreground] [--stop]
   codex-hud setup [--preset full|essential|minimal] [--native-statusline] [--language en|zh|zh-Hant]
   codex-hud configure [--interactive] [--preset ...] [--layout expanded|compact] [--language ...] [--native-statusline]
   codex-hud help
 
-Float window (macOS/Linux):
-  Always-on-top companion overlay showing tools / agents / MCP / cost.
-  Requires python3 + tkinter. Close with Esc / ⌘W.
+Float window (macOS recommended):
+  Detached glass overlay (no Terminal UI). Shows tools / agents / MCP / cost.
+  Default starts in background. Use --foreground to keep attached.
+  Stop with: codex-hud float --stop
+  Close overlay with Esc / ⌘W.
 
 Environment:
   CODEX_HOME           Codex home (default: ~/.codex)
@@ -252,6 +265,11 @@ export async function runCli(argv, env = process.env) {
         return 0;
     }
     if (args.command === 'float') {
+        if (args.stop) {
+            await stopFloatHud(env);
+            process.stdout.write('codex-hud floating window stopped\n');
+            return 0;
+        }
         await floatHud({
             cwd: args.cwd,
             session: args.session,
@@ -260,6 +278,8 @@ export async function runCli(argv, env = process.env) {
             env,
             width: args.width,
             noGit: args.noGit,
+            worker: args.worker,
+            foreground: args.foreground,
         });
         return 0;
     }

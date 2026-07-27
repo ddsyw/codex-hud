@@ -109,8 +109,9 @@ node dist/src/index.js setup --preset full --native-statusline --language zh
 ## Usage
 
 ```bash
-# floating overlay window (recommended while using Codex)
+# floating glass overlay (detached, no Terminal UI)
 node dist/src/index.js float --cwd "$PWD"
+# stop: node dist/src/index.js float --stop
 
 # live companion in current terminal
 node dist/src/index.js watch --cwd "$PWD"
@@ -125,19 +126,23 @@ node dist/src/index.js once --cwd "$PWD" --no-color
 node dist/src/index.js configure --interactive
 ```
 
-### Floating overlay
+### Floating overlay (recommended)
 
-Codex has no multi-line footer API. Use a small always-on-top window instead of tmux:
+Codex has no multi-line footer API. Use a **detached glass floating window** (no Terminal / tmux UI):
 
 ```bash
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
 node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
 ```
 
-- Shows the same full/essential HUD (tools, agents, MCP, cost, …)
-- Stays above other windows; drag the title bar to move
-- Close with `Esc` / `⌘W`
-- Needs `python3` with tkinter (macOS system Python usually works)
+- Starts in background and exits the launcher immediately
+- Native macOS always-on-top overlay (WebKit card UI)
+- Shows tools / agents / todos / MCP / skills / cost / duration
+- Drag anywhere to move · `Esc` / `⌘W` closes
+- Stop background worker: `node ... float --stop`
+- Debug attached mode: `node ... float --foreground`
+
+First macOS launch compiles a tiny helper with `swiftc` (one-time, requires Xcode CLT).
 
 ## Switch preset
 
