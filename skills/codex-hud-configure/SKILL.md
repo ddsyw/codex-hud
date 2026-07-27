@@ -1,11 +1,11 @@
 ---
 name: codex-hud-configure
-description: Reconfigure codex-hud with interactive or flag-based options for full claude-hud-like display settings.
+description: Reconfigure codex-hud presets, layout, language, native statusline, and glass float auto-follow.
 ---
 
 # codex-hud configure
 
-Default install preset is **full**. Use this skill/command to switch density later.
+Default install preset is **full**. Use this skill/command to switch density and float behavior later.
 
 ## Interactive (recommended)
 ```bash
@@ -31,10 +31,27 @@ node dist/src/index.js configure --language en|zh|zh-Hant
 node dist/src/index.js configure --native-statusline
 ```
 
-After changing preset, restart companion:
+## Glass float (1:1 with Codex)
+
+Float pairing is **on by default** after plugin install (`float.autoFollow: true`).
 
 ```bash
-node dist/src/index.js watch --cwd "$PWD"
+# manual start / stop
+node dist/src/index.js float --cwd "$PWD" --session <session-id>
+node dist/src/index.js float --stop --session <session-id>
+node dist/src/index.js float --stop
+
+# disable auto open/close on session hooks
+# edit $CODEX_HOME/plugins/codex-hud/config.json → "float": { "autoFollow": false }
+```
+
+Close the overlay with the **×** button, Esc, or ⌘W.
+
+After changing preset, the float reloads config on the next refresh. Safest: stop/start float or open a new Codex session.
+
+```bash
+node dist/src/index.js float --stop
+# next SessionStart (or manual float) picks up the new preset
 ```
 
 Installed plugin example:
@@ -42,17 +59,24 @@ Installed plugin example:
 ```bash
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
 node "$PLUGIN_ROOT/dist/src/index.js" configure --preset essential
+node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
 ```
 
-Advanced options (edit `$CODEX_HOME/plugins/codex-hud/config.json`):
-- `elementOrder`, `mergeGroups`
-- `display.showUsage/showCost/showDuration/showSkills/showMcp/showMemory/showPromptCache/showEnvironment`
-- `display.timeFormat`, `sevenDayThreshold`, `promptCacheTtlSeconds`
-- `gitStatus.*`, `jjStatus.*`, `thresholds.*`, `colors.*`
+## Advanced options
 
-## What each preset shows
-| Preset | showTools/Agents/Todos | showMcp/Skills/Cost/Duration/Cache |
-|--------|------------------------|-------------------------------------|
+Edit `$CODEX_HOME/plugins/codex-hud/config.json`:
+
+| Key | Purpose |
+|-----|---------|
+| `preset` / `display.*` | What lines appear |
+| `lineLayout` | `expanded` \| `compact` |
+| `language` | `en` \| `zh-Hans` \| `zh-Hant` |
+| `float.autoFollow` | Session hooks open/close glass float |
+| `nativeStatusLine.*` | Codex built-in single-line statusline |
+| `thresholds.*` / `colors.*` | Context warning tones |
+
+| Preset | Activity (tools/agents/todos) | Extra (MCP/skills/cost/…) |
+|--------|-------------------------------|---------------------------|
 | full | yes | yes |
 | essential | yes | no |
 | minimal | no (context only) | no |

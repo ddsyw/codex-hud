@@ -7,8 +7,9 @@ Companion multi-line HUD for [Codex CLI](https://github.com/openai/codex), inspi
 Claude HUD injects multi-line status **inside** Claude Code via statusline API.  
 Codex has no equivalent external multi-line API, so codex-hud provides:
 
-1. **Companion multi-line HUD** (second terminal / tmux) with claude-hud-like lines
-2. **Optional native single-line** `tui.status_line` preset inside Codex TUI
+1. **Glass floating HUD** (recommended) — auto **1:1** with each Codex session via plugin hooks
+2. **Companion multi-line HUD** (second terminal / tmux) as an alternative
+3. **Optional native single-line** `tui.status_line` preset inside Codex TUI
 
 Feature coverage targets claude-hud’s information model (context, usage, tools, agents, todos, cost, cache, memory, skills/MCP, duration, environment), adapted to Codex rollout data.
 
@@ -59,6 +60,8 @@ Formatting mirrors claude-hud:
 | elementOrder + mergeGroups | ✅ |
 | en / zh-Hans / zh-Hant labels | ✅ |
 | Interactive configure | ✅ |
+| Glass float (1:1 session pair, × close) | ✅ |
+| SessionStart / SessionEnd auto-follow | ✅ |
 | Native Codex statusline setup | ✅ |
 
 ## Install
@@ -74,20 +77,18 @@ codex plugin add codex-hud@codex-hud
 
 # 3) Setup config (+ optional native single-line statusline)
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
-node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline
+node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline --language zh
 # setup with no --preset also defaults to full
-# node "$PLUGIN_ROOT/dist/src/index.js" setup --native-statusline
 
-# 4) Start companion multi-line HUD
-node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
-# or:
-# "$PLUGIN_ROOT/scripts/tmux-hud.sh"
+# 4) Reopen Codex (or start a new session)
+# Glass float auto-opens 1:1 via SessionStart / SessionEnd hooks.
+# Close with the × button (or Esc / ⌘W).
 ```
 
 In a Codex session you can also ask: `use codex-hud-setup` / `configure codex-hud`.
 
-> Codex has no Claude-style multi-line statusline API. Plugin install enables skills + config;
-> multi-line HUD still runs as a companion process (`watch` / tmux).
+> Codex has no Claude-style multi-line statusline API. Plugin install enables **skills + hooks + config**.
+> The recommended multi-line UI is the **glass float** (auto per session). `watch` / tmux remain available.
 
 ### Local (developers)
 
@@ -131,21 +132,36 @@ node dist/src/index.js configure --interactive
 
 ### Floating overlay (recommended)
 
-Codex has no multi-line footer API. Use a **detached glass floating window** that **follows each Codex session 1:1** (plugin `SessionStart` / `SessionEnd` hooks). Close with the **×** button:
+Codex has no multi-line footer API. Use a **detached glass floating window** that **follows each Codex session 1:1**:
+
+| Event | Float |
+|-------|--------|
+| Codex `SessionStart` | Opens a window bound to that `session_id` |
+| Codex `SessionEnd` | Closes only that session’s window |
+| Click **×** / Esc / ⌘W | Closes this window |
+| Second Codex session | Second window (slight offset) |
+
+Hooks ship with the plugin (`hooks/hooks.json`). Config flag:
+
+```json
+{ "float": { "autoFollow": true } }
+```
+
+Manual controls:
 
 ```bash
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
-node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
+node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD" --session <session-id>
+node "$PLUGIN_ROOT/dist/src/index.js" float --stop --session <session-id>
+node "$PLUGIN_ROOT/dist/src/index.js" float --stop
+node "$PLUGIN_ROOT/dist/src/index.js" float --foreground   # debug, attached
 ```
 
-- Starts in background and exits the launcher immediately
-- Native macOS always-on-top overlay (WebKit card UI)
+- Starts in background; launcher returns immediately
+- Native macOS always-on-top overlay (WebKit glass card)
 - Shows tools / agents / todos / MCP / skills / cost / duration
-- Drag anywhere to move · `Esc` / `⌘W` closes
-- Stop background worker: `node ... float --stop`
-- Debug attached mode: `node ... float --foreground`
-
-First macOS launch compiles a tiny helper with `swiftc` (one-time, requires Xcode CLT).
+- Drag anywhere to move
+- First macOS launch compiles a tiny helper with `swiftc` (Xcode CLT, one-time)
 
 ## Switch preset
 
@@ -165,10 +181,11 @@ node dist/src/index.js configure --preset minimal
 node dist/src/index.js configure --interactive
 ```
 
-After switching, restart companion `watch` (or it picks up config on the next refresh if already running and file mtime is re-read — safest is restart):
+After switching, the float reloads config on the next refresh. Safest: stop/start float or open a new Codex session:
 
 ```bash
-node dist/src/index.js watch --cwd "$PWD"
+node dist/src/index.js float --stop
+# next session (or manual float) uses the new preset
 ```
 
 Installed plugin path example:
@@ -176,11 +193,12 @@ Installed plugin path example:
 ```bash
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
 node "$PLUGIN_ROOT/dist/src/index.js" configure --preset essential
-node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
+# reopen Codex session, or:
+node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
 ```
 
 > Note: Codex built-in `tui.status_line` only shows native items (e.g. Context %).  
-> Tools / agents / MCP / cost live in the **companion HUD**, not inside the Codex footer.
+> Tools / agents / MCP / cost live in the **glass float** (or `watch`), not inside the Codex footer.
 
 ### Example expanded frame
 
@@ -208,15 +226,18 @@ Key options mirror claude-hud:
 - `gitStatus.*`, `jjStatus.*`
 - `thresholds.*`, `colors.*`
 - `nativeStatusLine.*`
+- `float.autoFollow` (default `true` — session hooks open/close glass float)
 
 ## How it works
 
 ```
-Codex TUI → ~/.codex/sessions/**/rollout-*.jsonl
-                 ↓
-           codex-hud watch / once
-                 ↓
-        multi-line companion HUD
+Codex TUI
+  ├─ SessionStart/SessionEnd hooks  →  codex-hud hook  →  glass float (1:1)
+  └─ ~/.codex/sessions/**/rollout-*.jsonl
+              ↓
+     codex-hud float / watch / once
+              ↓
+     multi-line HUD (overlay or terminal)
 ```
 
 ## Development

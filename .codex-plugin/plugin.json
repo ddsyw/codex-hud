@@ -1,7 +1,7 @@
 {
   "name": "codex-hud",
   "version": "0.2.0",
-  "description": "claude-hud-aligned companion HUD for Codex: context, usage, tools, agents, todos, cost, cache, and more",
+  "description": "claude-hud-aligned glass HUD for Codex: 1:1 session float, context, tools, agents, todos, MCP, cost",
   "author": {
     "name": "codex-hud"
   },
@@ -19,8 +19,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Codex HUD",
-    "shortDescription": "Live companion HUD for Codex sessions",
-    "longDescription": "Watch the active Codex session rollout and render a multi-line HUD with model, project, git, context usage, tool activity, and plan progress. Optionally configure the native TUI statusline preset.",
+    "shortDescription": "1:1 glass floating HUD for Codex sessions",
+    "longDescription": "Auto-opens a glass floating multi-line HUD for each Codex session (SessionStart/SessionEnd hooks). Shows model, project, git, context, tools, agents, todos, MCP, skills, cost, and more. Optional native tui.status_line preset. Close with the \u00d7 button.",
     "developerName": "codex-hud",
     "category": "Developer Tools",
     "capabilities": [
@@ -28,8 +28,8 @@
       "Interactive"
     ],
     "defaultPrompt": [
-      "Set up codex-hud for this machine",
-      "Configure codex-hud preset and layout"
+      "Set up codex-hud glass float for this machine",
+      "Configure codex-hud preset, language, and float auto-follow"
     ],
     "brandColor": "#10B981"
   },

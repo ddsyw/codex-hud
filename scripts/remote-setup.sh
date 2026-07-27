@@ -29,5 +29,8 @@ fi
 echo "Using plugin root: $PLUGIN_ROOT"
 node "$ENTRY" "${ARGS[@]}"
 echo
-echo "Start companion HUD:"
+echo "Glass float auto-follows each Codex session after reopen."
+echo "  Manual: node \"$ENTRY\" float --cwd \"\$PWD\""
+echo "  Stop:   node \"$ENTRY\" float --stop"
+echo "Optional terminal companion:"
 echo "  node \"$ENTRY\" watch --cwd \"\$PWD\""

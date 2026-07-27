@@ -1,14 +1,22 @@
 ---
 name: codex-hud-setup
-description: Install and configure codex-hud companion multi-line HUD for Codex, optionally enabling native tui.status_line preset.
+description: Install and configure codex-hud glass floating HUD (1:1 with Codex sessions) plus optional native tui.status_line preset.
 ---
 
 # codex-hud setup
 
 ## Goal
-Get the companion HUD running for the current machine and optionally configure Codex's native statusline.
+Install codex-hud so each Codex session gets a **paired glass floating window** (tools / agents / MCP / cost / …), with optional native single-line statusline.
 
 Default install preset is **full** (tools/agents/todos + MCP/skills/cost/duration/cache/compactions).
+
+## What you get after setup
+
+| Surface | Behavior |
+|---------|----------|
+| **Glass float (recommended)** | Auto 1:1 with each Codex session via plugin hooks (`SessionStart` open / `SessionEnd` close). Close with **×** / Esc / ⌘W. |
+| **Native `tui.status_line`** | Optional single-line items inside Codex (Context % etc.). |
+| **Terminal `watch` / tmux** | Optional companion if you prefer a pane instead of the float. |
 
 ## Preferred path (remote marketplace)
 
@@ -17,22 +25,28 @@ codex plugin marketplace add ddsyw/codex-hud
 codex plugin add codex-hud@codex-hud
 
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
-# If version folder differs, pick latest under:
+# If version folder differs:
 #   ls "$HOME/.codex/plugins/cache/codex-hud/codex-hud"
 
-node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline
-# or omit --preset (defaults to full):
-# node "$PLUGIN_ROOT/dist/src/index.js" setup --native-statusline
+node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline --language zh
+# omit --preset → still defaults to full
 
+# Verify one frame
 node "$PLUGIN_ROOT/dist/src/index.js" once --cwd "$PWD" --no-color
+```
 
-# glass float auto-follows each Codex session (1:1) after plugin install
-# manual:
-node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
-# close with ×, or:
+After install, **reopen Codex** (or start a new session). The float should appear automatically for that session.
+
+### Manual float controls
+```bash
+# start for a specific session (1:1)
+node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD" --session <session-id>
+
+# stop one / all
+node "$PLUGIN_ROOT/dist/src/index.js" float --stop --session <session-id>
 node "$PLUGIN_ROOT/dist/src/index.js" float --stop
 
-# or terminal companion / tmux
+# optional terminal companion
 node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
 ```
 
@@ -49,9 +63,7 @@ node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
 3. `codex plugin add codex-hud@codex-hud`
 4. `node dist/src/index.js setup --preset full [--native-statusline] [--language zh]`
 5. Verify: `node dist/src/index.js once --cwd "$PWD" --no-color`
-6. Companion:
-   - `node dist/src/index.js watch --cwd "$PWD"`
-   - or `./scripts/tmux-hud.sh`
+6. Reopen Codex → float auto-follows; or manual `float` / `watch`
 
 ## Switch preset after install
 ```bash
@@ -59,16 +71,30 @@ node dist/src/index.js configure --preset full|essential|minimal
 node dist/src/index.js configure --interactive
 ```
 
-Then restart `watch`.
-
 | Preset | Lines |
 |--------|-------|
 | **full** (default) | core + duration/cost/skills/MCP/cache/compactions |
 | **essential** | identity + context/usage + tools/agents/todos |
 | **minimal** | model + context |
 
+## Float auto-follow
+
+Controlled by `$CODEX_HOME/plugins/codex-hud/config.json`:
+
+```json
+{
+  "float": { "autoFollow": true }
+}
+```
+
+- `true` (default): plugin hooks open/close the glass float per session
+- `false`: hooks no-op; start manually with `float`
+
+Hooks live in the plugin (`hooks/hooks.json` → `scripts/float-session-hook.sh`).
+
 ## Notes
 - Data source: `$CODEX_HOME/sessions`
 - Config: `$CODEX_HOME/plugins/codex-hud/config.json`
-- Disable: `CODEX_HUD_DISABLE=1`
-- Multi-line HUD is companion-based; native Codex statusline is single-line only (e.g. Context %)
+- Disable entirely: `CODEX_HUD_DISABLE=1`
+- macOS float compiles a tiny helper once with `swiftc` (Xcode CLT)
+- Native Codex statusline is single-line only; multi-line detail is in the **float** (or `watch`)
