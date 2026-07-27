@@ -18,7 +18,7 @@ Get the companion HUD running for the current machine and optionally configure C
 ## Manual steps
 1. `npm install && npm run build`
 2. `codex plugin marketplace add <plugin-root>`
-3. `codex plugin add codex-hud@codex-hub`
+3. `codex plugin add codex-hud@codex-hud`
 4. `node dist/src/index.js setup --preset essential [--native-statusline] [--language zh]`
 5. Verify: `node dist/src/index.js once --cwd "$PWD" --no-color`
 6. Companion:

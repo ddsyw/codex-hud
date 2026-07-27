@@ -1,7 +1,7 @@
 {
-  "name": "codex-hub",
+  "name": "codex-hud",
   "owner": {
-    "name": "codex-hub"
+    "name": "codex-hud"
   },
   "metadata": {
     "description": "Companion multi-line HUD for Codex CLI",
@@ -13,7 +13,12 @@
       "source": "./",
       "description": "Live companion HUD for Codex sessions: context, tools, agents, plan progress",
       "category": "monitoring",
-      "tags": ["hud", "statusline", "codex", "monitoring"]
+      "tags": [
+        "hud",
+        "statusline",
+        "codex",
+        "monitoring"
+      ]
     }
   ]
 }

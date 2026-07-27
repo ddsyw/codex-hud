@@ -17,7 +17,7 @@ Feature coverage targets claude-hud’s information model (context, usage, tools
 claude-hud default is effectively **2 lines + optional activity**:
 
 ```text
-[gpt-5.5 high] │ codex-hub  git:(main*)
+[gpt-5.5 high] │ codex-hud  git:(main*)
 Context █████░░░░░ 45%  90k/200k │ Usage ████░░░░░░ 25%
 ◐ Shell: git status | ✓ Edit ×2
 ▸ Render HUD (1/3)
@@ -74,7 +74,7 @@ Manual:
 ```bash
 npm install && npm run build
 codex plugin marketplace add "$PWD"
-codex plugin add codex-hud@codex-hub
+codex plugin add codex-hud@codex-hud
 node dist/src/index.js setup --preset full --native-statusline --language zh
 ```
 
@@ -97,7 +97,7 @@ node dist/src/index.js configure --interactive
 ### Example expanded frame
 
 ```text
-OpenAI  gpt-5.5 high  codex-hub  main*
+OpenAI  gpt-5.5 high  codex-hud  main*
 Context █████░░░░░ 45%  90k/200k  in 80k · cache 40k · out 2k │ Usage ████░░░░░░ 25% used (5h) | 7d ████████░░ 85% used
 ◐ Edit: src/index.ts | ✓ Shell ×3
 ◐ worker: Implement parser tests first (1m 30s)

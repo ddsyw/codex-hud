@@ -4,7 +4,7 @@ import { projectLabel } from './format.js';
 
 /**
  * claude-hud style identity:
- *   [gpt-5.5 high]  codex-hub  git:(main*)
+ *   [gpt-5.5 high]  codex-hud  git:(main*)
  */
 export function renderIdentityLine(
   snapshot: SessionSnapshot,

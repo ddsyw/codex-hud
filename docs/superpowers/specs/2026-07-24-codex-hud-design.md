@@ -74,7 +74,7 @@ The companion runs in a **second terminal or tmux pane**. Setup skill prints the
 Repository root is both the product source and the Codex plugin root:
 
 ```
-codex-hub/   # repo name; plugin name remains codex-hud
+codex-hud/   # repo name; plugin name remains codex-hud
 ├── .codex-plugin/
 │   └── plugin.json
 ├── skills/
@@ -205,7 +205,7 @@ Uses bounded `git` subprocess with timeout; failures hide the git segment.
 ### Expanded layout (default Essential)
 
 ```
-gpt-5.5 high  codex-hub  main*
+gpt-5.5 high  codex-hud  main*
 Context ████░░░░░░ 18%  46k/258k
 ◐ exec_command: git status | ✓ apply_patch ×2 | ✓ exec_command ×5
 ▸ Discover session format (2/4)
@@ -214,7 +214,7 @@ Context ████░░░░░░ 18%  46k/258k
 ### Compact layout
 
 ```
-gpt-5.5 high │ codex-hub main* │ Ctx 18% │ Tools 1 run / 7 done │ Plan 2/4
+gpt-5.5 high │ codex-hud main* │ Ctx 18% │ Tools 1 run / 7 done │ Plan 2/4
 ```
 
 ### Context bar

@@ -1,7 +1,7 @@
 {
-  "name": "codex-hub",
+  "name": "codex-hud",
   "interface": {
-    "displayName": "codex-hub"
+    "displayName": "codex-hud"
   },
   "plugins": [
     {
