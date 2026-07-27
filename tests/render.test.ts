@@ -50,7 +50,7 @@ const snapshot: SessionSnapshot = {
   sandboxType: 'workspace-write',
 };
 
-test('full expanded render covers claude-hud-like sections', () => {
+test('full expanded render covers claude-hud-like sections with dense defaults', () => {
   const cfg = defaultConfig('full');
   const out = renderHud({
     snapshot,
@@ -61,17 +61,39 @@ test('full expanded render covers claude-hud-like sections', () => {
     memoryMb: 120.5,
     now: Date.now(),
   });
+  // Line1 identity + Line2 context/usage density
   assert.match(out, /gpt-5\.5 high/);
   assert.match(out, /demo-project/);
   assert.match(out, /main\*/);
   assert.match(out, /Context/);
   assert.match(out, /Usage|5h|7d/);
+  // Activity lines
   assert.match(out, /Edit|Shell/);
   assert.match(out, /worker: Implement parser tests first/);
   assert.match(out, /Render HUD \(1\/3\)/);
   assert.match(out, /MCP browser|browser/);
   assert.match(out, /Est\.|\$/);
-  assert.match(out, /Duration|Mem|Cache|Env|compactions/i);
+  assert.match(out, /Duration|Cache|compactions/i);
+  // High-noise chrome stays off by default in full
+  assert.doesNotMatch(out, /\bMem\b|内存|Env |环境 /);
+});
+
+test('essential stays closer to claude-hud default activity density', () => {
+  const cfg = defaultConfig('essential');
+  const out = renderHud({
+    snapshot,
+    git: { branch: 'main', dirty: true, vcs: 'git' },
+    config: cfg,
+    color: false,
+    width: 160,
+    now: Date.now(),
+  });
+  assert.match(out, /Context/);
+  assert.match(out, /Usage|5h|7d/);
+  assert.match(out, /Edit|Shell/);
+  assert.doesNotMatch(out, /Est\.|\$/);
+  assert.doesNotMatch(out, /Duration|时长/);
+  assert.doesNotMatch(out, /MCP /);
 });
 
 test('chinese labels render context title', () => {

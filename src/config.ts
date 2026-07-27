@@ -27,17 +27,17 @@ export const DEFAULT_ELEMENT_ORDER: HudElement[] = [
   'project',
   'context',
   'usage',
-  'tokens',
-  'promptCache',
-  'memory',
-  'environment',
   'tools',
-  'skills',
-  'mcp',
   'agents',
   'todos',
+  'skills',
+  'mcp',
+  'promptCache',
   'sessionTime',
   'cost',
+  'environment',
+  'memory',
+  'tokens',
 ];
 
 export const DEFAULT_THRESHOLDS: ThresholdConfig = {
@@ -56,6 +56,10 @@ export const DEFAULT_COLORS: ColorConfig = {
 };
 
 export function displayForPreset(preset: PresetName): DisplayConfig {
+  // Align visual density with claude-hud:
+  // - minimal: model + context
+  // - essential: identity + context/usage + activity lines
+  // - full: essential + optional detail lines (duration/skills/mcp/cache/cost/...)
   const base: DisplayConfig = {
     showGit: true,
     showDirty: true,
@@ -105,11 +109,12 @@ export function displayForPreset(preset: PresetName): DisplayConfig {
       showTools: true,
       showTodos: true,
       showAgents: true,
-      showTokenBreakdown: true,
+      // Keep context line readable: percent + window, no heavy breakdown.
+      showTokenBreakdown: false,
     };
   }
 
-  // full
+  // full — claude-hud "everything useful", but avoid always-on chrome noise
   return {
     ...base,
     showAheadBehind: true,
@@ -121,12 +126,13 @@ export function displayForPreset(preset: PresetName): DisplayConfig {
     showDuration: true,
     showSkills: true,
     showMcp: true,
-    showMemory: true,
     showPromptCache: true,
-    showEnvironment: true,
-    showProvider: true,
-    showVersion: true,
     showCompactions: true,
+    // Off by default even in full: high-noise / low-signal for most sessions
+    showMemory: false,
+    showEnvironment: false,
+    showProvider: true,
+    showVersion: false,
   };
 }
 
@@ -140,7 +146,7 @@ export function defaultConfig(preset: PresetName = 'essential'): HudConfig {
     maxWidth: null,
     forceMaxWidth: false,
     elementOrder: [...DEFAULT_ELEMENT_ORDER],
-    mergeGroups: [['context', 'usage', 'tokens']],
+    mergeGroups: [['context', 'usage']],
     display: displayForPreset(preset),
     thresholds: { ...DEFAULT_THRESHOLDS },
     colors: { ...DEFAULT_COLORS },

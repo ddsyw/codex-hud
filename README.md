@@ -12,6 +12,19 @@ Codex has no equivalent external multi-line API, so codex-hud provides:
 
 Feature coverage targets claude-hud’s information model (context, usage, tools, agents, todos, cost, cache, memory, skills/MCP, duration, environment), adapted to Codex rollout data.
 
+## Visual density (claude-hud style)
+
+| Preset | What you see |
+|--------|----------------|
+| **minimal** | Model + context bar |
+| **essential** | Identity + context/usage + tools/agents/todos |
+| **full** | Essential + duration/skills/MCP/cache/cost/compactions (memory/env/version off by default to reduce noise) |
+
+Default expanded layout aims for claude-hud’s dense top block:
+1. model / project / git
+2. context (+ usage when available)
+3. activity lines only when present
+
 ## Features
 
 | Area | Support |

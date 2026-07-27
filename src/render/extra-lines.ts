@@ -54,7 +54,13 @@ export function renderPromptCacheLine(
   if (!Number.isFinite(last)) return null;
   const ttlMs = (config.display.promptCacheTtlSeconds || 300) * 1000;
   const remaining = Math.max(0, ttlMs - (now - last));
-  if (remaining <= 0) return paint(`${labels.cache} expired`, 'yellow', color);
+  if (remaining <= 0) {
+    if (snapshot.cachedInputTokens && snapshot.inputTokens) {
+      const ratio = Math.round((snapshot.cachedInputTokens / Math.max(1, snapshot.inputTokens)) * 100);
+      return paint(`${labels.cache} hit ${ratio}%`, 'green', color);
+    }
+    return null;
+  }
   return paint(`${labels.cache} ${formatDuration(remaining)}`, 'green', color);
 }
 
@@ -88,9 +94,12 @@ export function renderCostLine(
   labels: Labels,
 ): string | null {
   const est = estimateCostUsd({
-    inputTokens: snapshot.sessionInputTokens ?? snapshot.inputTokens,
+    inputTokens: snapshot.inputTokens,
     cachedInputTokens: snapshot.cachedInputTokens,
-    outputTokens: snapshot.sessionOutputTokens ?? snapshot.outputTokens,
+    outputTokens: snapshot.outputTokens,
+    sessionInputTokens: snapshot.sessionInputTokens,
+    sessionOutputTokens: snapshot.sessionOutputTokens,
+    contextWindow: snapshot.contextWindow,
   });
   if (est === null) return null;
   return paint(`${labels.est} ${formatUsd(est)}`, 'yellow', color);
@@ -101,9 +110,10 @@ export function renderTokensLine(
   color: boolean,
   labels: Labels,
 ): string | null {
-  if (snapshot.sessionTotalTokens === undefined && snapshot.totalTokens === undefined) return null;
-  const total = snapshot.sessionTotalTokens ?? snapshot.totalTokens;
-  return paint(`${labels.tokens} ${formatTokens(total)}`, 'dim', color);
+  // Avoid noisy cumulative totals; prefer current context fill already shown on context line.
+  if (snapshot.totalTokens === undefined) return null;
+  if (snapshot.contextWindow && snapshot.totalTokens > snapshot.contextWindow * 1.5) return null;
+  return paint(`${labels.tokens} ${formatTokens(snapshot.totalTokens)}`, 'dim', color);
 }
 
 export function renderCompactionsLine(

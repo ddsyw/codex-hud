@@ -20,14 +20,17 @@ test('minimal preset hides tools and project', () => {
   assert.equal(cfg.display.showContextBar, true);
 });
 
-test('full preset enables cost duration skills mcp memory', () => {
+test('full preset enables cost duration skills mcp cache, not noisy chrome', () => {
   const cfg = defaultConfig('full');
   assert.equal(cfg.display.showCost, true);
   assert.equal(cfg.display.showDuration, true);
   assert.equal(cfg.display.showSkills, true);
   assert.equal(cfg.display.showMcp, true);
-  assert.equal(cfg.display.showMemory, true);
   assert.equal(cfg.display.showPromptCache, true);
+  assert.equal(cfg.display.showMemory, false);
+  assert.equal(cfg.display.showEnvironment, false);
+  assert.equal(cfg.display.showVersion, false);
+  assert.equal(cfg.display.showProvider, true);
 });
 
 test('mergeConfig preserves custom thresholds and display overrides', () => {
