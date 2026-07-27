@@ -21,3 +21,14 @@ test('stopExisting removes stale pid file without throwing', () => {
   stopExisting(env);
   assert.equal(fs.existsSync(pidFile), false);
 });
+
+test('stopExisting can target session-scoped pid file', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-hud-float-sess-'));
+  const env = { ...process.env, HOME: home, CODEX_HOME: path.join(home, '.codex') };
+  const runtime = path.join(home, '.codex', 'plugins', 'codex-hud', 'runtime', 'sessions', 'sess1');
+  fs.mkdirSync(runtime, { recursive: true });
+  const pidFile = path.join(runtime, 'float.pid');
+  fs.writeFileSync(pidFile, JSON.stringify({ worker: 99999997, ui: 99999996, session: 'sess1' }) + '\n');
+  stopExisting(env, { session: 'sess1' });
+  assert.equal(fs.existsSync(pidFile), false);
+});

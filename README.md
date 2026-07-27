@@ -109,9 +109,12 @@ node dist/src/index.js setup --preset full --native-statusline --language zh
 ## Usage
 
 ```bash
-# floating glass overlay (detached, no Terminal UI)
-node dist/src/index.js float --cwd "$PWD"
-# stop: node dist/src/index.js float --stop
+# floating glass overlay — auto 1:1 with each Codex session via plugin hooks
+# (SessionStart opens, SessionEnd / × closes). Manual:
+node dist/src/index.js float --cwd "$PWD" --session <session-id>
+# stop one / all:
+node dist/src/index.js float --stop --session <session-id>
+node dist/src/index.js float --stop
 
 # live companion in current terminal
 node dist/src/index.js watch --cwd "$PWD"
@@ -128,7 +131,7 @@ node dist/src/index.js configure --interactive
 
 ### Floating overlay (recommended)
 
-Codex has no multi-line footer API. Use a **detached glass floating window** (no Terminal / tmux UI):
+Codex has no multi-line footer API. Use a **detached glass floating window** that **follows each Codex session 1:1** (plugin `SessionStart` / `SessionEnd` hooks). Close with the **×** button:
 
 ```bash
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"

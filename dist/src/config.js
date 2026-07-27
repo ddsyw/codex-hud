@@ -151,6 +151,9 @@ export function defaultConfig(preset = 'full') {
             enabled: false,
             items: [...DEFAULT_NATIVE_ITEMS],
         },
+        float: {
+            autoFollow: true,
+        },
     };
 }
 function isObject(value) {
@@ -254,6 +257,12 @@ export function mergeConfig(partial, fallbackPreset = 'full') {
                 nativeStatusLine.items = items;
         }
     }
+    const float = {
+        autoFollow: fromPreset.float.autoFollow,
+    };
+    if (isObject(partial.float) && typeof partial.float.autoFollow === 'boolean') {
+        float.autoFollow = partial.float.autoFollow;
+    }
     const gitStatus = { ...fromPreset.gitStatus };
     if (isObject(partial.gitStatus)) {
         if (typeof partial.gitStatus.enabled === 'boolean')
@@ -305,6 +314,7 @@ export function mergeConfig(partial, fallbackPreset = 'full') {
         gitStatus,
         jjStatus,
         nativeStatusLine,
+        float,
     };
 }
 export function loadConfig(env = process.env) {
@@ -348,6 +358,9 @@ export function applyPreset(preset, existing) {
         nativeStatusLine: {
             enabled: existing.nativeStatusLine.enabled,
             items: [...existing.nativeStatusLine.items],
+        },
+        float: {
+            autoFollow: existing.float?.autoFollow ?? true,
         },
         jjStatus: { ...existing.jjStatus },
     };

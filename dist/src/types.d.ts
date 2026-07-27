@@ -126,6 +126,10 @@ export interface NativeStatusLineConfig {
     enabled: boolean;
     items: string[];
 }
+export interface FloatConfig {
+    /** Open/close glass float 1:1 with each Codex session via hooks. */
+    autoFollow: boolean;
+}
 export interface GitStatusConfig {
     enabled: boolean;
     showDirty: boolean;
@@ -154,6 +158,7 @@ export interface HudConfig {
     gitStatus: GitStatusConfig;
     jjStatus: JjStatusConfig;
     nativeStatusLine: NativeStatusLineConfig;
+    float: FloatConfig;
 }
 export interface RenderContext {
     snapshot: SessionSnapshot;

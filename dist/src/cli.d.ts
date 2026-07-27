@@ -1,6 +1,6 @@
 import type { PresetName } from './types.js';
 export interface CliArgs {
-    command: 'once' | 'watch' | 'float' | 'setup' | 'configure' | 'help';
+    command: 'once' | 'watch' | 'float' | 'hook' | 'setup' | 'configure' | 'help';
     cwd?: string;
     session?: string;
     intervalMs?: number;

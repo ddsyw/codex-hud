@@ -32,5 +32,6 @@
       "Configure codex-hud preset and layout"
     ],
     "brandColor": "#10B981"
-  }
+  },
+  "hooks": "./hooks/hooks.json"
 }

@@ -26,9 +26,11 @@ node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline
 
 node "$PLUGIN_ROOT/dist/src/index.js" once --cwd "$PWD" --no-color
 
-# preferred while using Codex: detached glass floating window (no Terminal UI)
+# glass float auto-follows each Codex session (1:1) after plugin install
+# manual:
 node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
-# stop later: node "$PLUGIN_ROOT/dist/src/index.js" float --stop
+# close with ×, or:
+node "$PLUGIN_ROOT/dist/src/index.js" float --stop
 
 # or terminal companion / tmux
 node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { applyPreset, loadConfig, saveConfig } from './config.js';
 import { patchNativeStatusLine } from './native-statusline.js';
 import { floatHud, stopFloatHud } from './float.js';
+import { runHookCommand } from './hook.js';
 import { buildFrame, isHudDisabled, watchHud } from './watch.js';
 import { shouldUseColor } from './render/colors.js';
 import { resolveLanguage } from './i18n/labels.js';
@@ -15,7 +16,7 @@ export function parseArgs(argv) {
     let command = 'help';
     if (args[0] && !args[0].startsWith('-')) {
         const cmd = args.shift();
-        if (cmd === 'once' || cmd === 'watch' || cmd === 'float' || cmd === 'setup' || cmd === 'configure' || cmd === 'help') {
+        if (cmd === 'once' || cmd === 'watch' || cmd === 'float' || cmd === 'hook' || cmd === 'setup' || cmd === 'configure' || cmd === 'help') {
             command = cmd;
         }
         else {
@@ -101,15 +102,15 @@ Usage:
   codex-hud watch [--cwd <path>] [--session <id|path>] [--interval-ms 300]
   codex-hud float [--cwd <path>] [--session <id|path>] [--interval-ms 300]
                   [--foreground] [--stop]
+  codex-hud hook   # internal: SessionStart/SessionEnd stdin JSON → 1:1 float
   codex-hud setup [--preset full|essential|minimal] [--native-statusline] [--language en|zh|zh-Hant]
   codex-hud configure [--interactive] [--preset ...] [--layout expanded|compact] [--language ...] [--native-statusline]
   codex-hud help
 
 Float window (macOS recommended):
-  Detached glass overlay (no Terminal UI). Shows tools / agents / MCP / cost.
+  Detached glass overlay paired 1:1 with each Codex session (via plugin hooks).
   Default starts in background. Use --foreground to keep attached.
-  Stop with: codex-hud float --stop
-  Close overlay with Esc / ⌘W.
+  Close with × button / Esc / ⌘W, or: codex-hud float --stop [--session <id>]
 
 Environment:
   CODEX_HOME           Codex home (default: ~/.codex)
@@ -234,8 +235,10 @@ export async function runCli(argv, env = process.env) {
         }
         const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
         const entry = path.join(pluginRoot, 'dist', 'src', 'index.js');
-        process.stdout.write('\nStart floating HUD overlay (recommended):\n');
+        process.stdout.write('\nFloating HUD auto-follows Codex sessions (1:1) via plugin hooks.\n');
+        process.stdout.write('Manual start / stop:\n');
         process.stdout.write(`  node ${entry} float --cwd "${process.cwd()}"\n`);
+        process.stdout.write(`  node ${entry} float --stop\n`);
         process.stdout.write('\nOr terminal companion / tmux:\n');
         process.stdout.write(`  node ${entry} watch --cwd "${process.cwd()}"\n`);
         process.stdout.write(`  tmux split-window -v "node ${entry} watch --cwd '${process.cwd()}'"\n`);
@@ -264,10 +267,15 @@ export async function runCli(argv, env = process.env) {
         process.stdout.write(`${frame}\n`);
         return 0;
     }
+    if (args.command === 'hook') {
+        return runHookCommand(env);
+    }
     if (args.command === 'float') {
         if (args.stop) {
-            await stopFloatHud(env);
-            process.stdout.write('codex-hud floating window stopped\n');
+            await stopFloatHud(env, { session: args.session, all: !args.session });
+            process.stdout.write(args.session
+                ? `codex-hud floating window stopped for session ${args.session}\n`
+                : 'codex-hud floating window stopped\n');
             return 0;
         }
         await floatHud({

@@ -5,6 +5,7 @@ import type {
   HudConfig,
   HudElement,
   Language,
+  FloatConfig,
   NativeStatusLineConfig,
   PathLevels,
   PresetName,
@@ -172,6 +173,9 @@ export function defaultConfig(preset: PresetName = 'full'): HudConfig {
       enabled: false,
       items: [...DEFAULT_NATIVE_ITEMS],
     },
+    float: {
+      autoFollow: true,
+    },
   };
 }
 
@@ -281,6 +285,13 @@ export function mergeConfig(partial: unknown, fallbackPreset: PresetName = 'full
     }
   }
 
+  const float: FloatConfig = {
+    autoFollow: fromPreset.float.autoFollow,
+  };
+  if (isObject(partial.float) && typeof partial.float.autoFollow === 'boolean') {
+    float.autoFollow = partial.float.autoFollow;
+  }
+
   const gitStatus = { ...fromPreset.gitStatus };
   if (isObject(partial.gitStatus)) {
     if (typeof partial.gitStatus.enabled === 'boolean') gitStatus.enabled = partial.gitStatus.enabled;
@@ -332,6 +343,7 @@ export function mergeConfig(partial: unknown, fallbackPreset: PresetName = 'full
     gitStatus,
     jjStatus,
     nativeStatusLine,
+    float,
   };
 }
 
@@ -375,6 +387,9 @@ export function applyPreset(preset: PresetName, existing?: HudConfig): HudConfig
     nativeStatusLine: {
       enabled: existing.nativeStatusLine.enabled,
       items: [...existing.nativeStatusLine.items],
+    },
+    float: {
+      autoFollow: existing.float?.autoFollow ?? true,
     },
     jjStatus: { ...existing.jjStatus },
   };

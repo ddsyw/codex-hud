@@ -116,12 +116,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let vc = HudViewController(fileURL: fileURL)
     panel.contentViewController = vc
 
+    var slot: CGFloat = 0
+    if args.count >= 3, let parsed = Double(args[2]) {
+      slot = CGFloat(parsed)
+    }
+
     if let screen = NSScreen.main {
       let frame = screen.visibleFrame
       let width: CGFloat = 400
       let height: CGFloat = 320
-      let x = frame.maxX - width - 18
-      let y = frame.maxY - height - 18
+      let x = frame.maxX - width - 18 - slot * 28
+      let y = frame.maxY - height - 18 - slot * 28
       panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
     }
 

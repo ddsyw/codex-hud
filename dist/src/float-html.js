@@ -229,20 +229,22 @@ export function renderFloatHtml(state, now = Date.now()) {
 
   .close {
     position: absolute; top: 10px; right: 10px; z-index: 5;
-    width: 22px; height: 22px; border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.14);
-    background: rgba(255,255,255,0.06);
-    color: rgba(243,245,247,0.78);
-    font: 600 13px/20px ui-sans-serif, system-ui, sans-serif;
+    width: 28px; height: 28px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.10);
+    color: rgba(243,245,247,0.92);
+    font: 700 16px/26px ui-sans-serif, system-ui, sans-serif;
     text-align: center; cursor: pointer; user-select: none;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
   }
-  .close:hover { background: rgba(251,113,133,0.22); color: #fecdd3; border-color: rgba(251,113,133,0.35); }
+  .close:hover { background: rgba(251,113,133,0.28); color: #fecdd3; border-color: rgba(251,113,133,0.45); }
+  .close:active { transform: scale(0.96); }
 </style>
 </head>
 <body>
   <div class="shell">
     <div class="card">
-      <div class="close" title="Close (Esc)" role="button" aria-label="Close"
+      <div class="close" title="关闭 / Close (Esc)" role="button" aria-label="Close"
            onclick="try{window.webkit.messageHandlers.hud.postMessage('close')}catch(e){}">×</div>
       <div class="top">
         <div class="brand">

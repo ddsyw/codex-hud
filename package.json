@@ -12,7 +12,8 @@
     "src/",
     "scripts/",
     "skills/",
-    ".codex-plugin/"
+    ".codex-plugin/",
+    "hooks/"
   ],
   "scripts": {
     "build": "tsc",
