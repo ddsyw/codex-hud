@@ -1,40 +1,50 @@
 import { paint } from './colors.js';
 import { projectLabel } from './format.js';
+/**
+ * claude-hud style identity:
+ *   [gpt-5.5 high]  codex-hub  git:(main*)
+ */
 export function renderIdentityLine(snapshot, git, config, color) {
     const parts = [];
     const d = config.display;
+    const sep = paint(' │ ', 'dim', color);
+    const left = [];
+    const right = [];
     if (d.showProvider && snapshot.provider) {
-        parts.push(paint(snapshot.provider, 'dim', color));
+        left.push(paint(snapshot.provider, 'dim', color));
     }
     if (d.showModel) {
         const model = snapshot.model ?? 'codex';
         const effort = d.showEffort && snapshot.reasoningEffort ? ` ${snapshot.reasoningEffort}` : '';
-        parts.push(paint(`${model}${effort}`, 'brightBlue', color));
+        left.push(paint(`[${model}${effort}]`, 'brightBlue', color));
+    }
+    if (d.showVersion && snapshot.cliVersion) {
+        left.push(paint(`v${snapshot.cliVersion}`, 'dim', color));
     }
     if (d.showProject) {
         const project = projectLabel(snapshot.cwd, config.pathLevels);
         if (project)
-            parts.push(paint(project, 'cyan', color));
+            right.push(paint(project, 'cyan', color));
     }
     if (config.gitStatus.enabled && git) {
-        let gitText = `${git.vcs === 'jj' ? 'jj:' : ''}${git.branch}`;
-        if (config.gitStatus.showDirty && git.dirty)
-            gitText += '*';
-        if (git.conflicts)
-            gitText += '!';
+        const dirty = config.gitStatus.showDirty && git.dirty ? '*' : '';
+        const conflicts = git.conflicts ? '!' : '';
+        let ab = '';
         if (config.gitStatus.showAheadBehind) {
             if (git.ahead)
-                gitText += ` ↑${git.ahead}`;
+                ab += ` ↑${git.ahead}`;
             if (git.behind)
-                gitText += ` ↓${git.behind}`;
+                ab += ` ↓${git.behind}`;
         }
-        parts.push(paint(gitText, 'magenta', color));
+        const prefix = git.vcs === 'jj' ? 'jj:(' : 'git:(';
+        right.push(paint(`${prefix}${git.branch}${dirty}${conflicts})${ab}`, 'magenta', color));
     }
-    if (d.showVersion && snapshot.cliVersion) {
-        parts.push(paint(`v${snapshot.cliVersion}`, 'dim', color));
-    }
-    if (parts.length === 0)
+    if (left.length)
+        parts.push(left.join(' '));
+    if (right.length)
+        parts.push(right.join('  '));
+    if (!parts.length)
         return null;
-    return parts.join('  ');
+    return parts.join(sep);
 }
 //# sourceMappingURL=identity-line.js.map

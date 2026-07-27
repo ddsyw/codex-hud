@@ -3,11 +3,11 @@ import type { Labels } from '../i18n/labels.js';
 import { paint } from './colors.js';
 import { formatReset } from './time.js';
 
-function bar(percent: number, colorEnabled: boolean, warning: number, critical: number): string {
+function bar(percent: number, colorEnabled: boolean, warning = 60, critical = 80): string {
   const filled = Math.round(Math.max(0, Math.min(100, percent)) / 10);
   const empty = 10 - filled;
   const raw = `${'█'.repeat(filled)}${'░'.repeat(empty)}`;
-  let color: 'green' | 'yellow' | 'red' = 'green';
+  let color: 'green' | 'yellow' | 'red' | 'cyan' = 'cyan';
   if (percent >= critical) color = 'red';
   else if (percent >= warning) color = 'yellow';
   return paint(raw, color, colorEnabled);
@@ -22,6 +22,11 @@ function windowLabel(minutes?: number): string {
   return `${minutes}m`;
 }
 
+/**
+ * claude-hud style:
+ *   Usage ████░░░░░░ 25% (resets in 3h)
+ *   or compact: 5h: 25% (1h 30m)
+ */
 export function renderUsageLine(
   rateLimits: RateLimitInfo | null | undefined,
   config: HudConfig,
@@ -31,22 +36,19 @@ export function renderUsageLine(
 ): string | null {
   if (!config.display.showUsage || !rateLimits) return null;
   const parts: string[] = [];
-  const windows = [
-    { key: 'primary', win: rateLimits.primary },
-    { key: 'secondary', win: rateLimits.secondary },
-  ] as const;
+  const windows = [rateLimits.primary, rateLimits.secondary];
 
-  for (const { win } of windows) {
+  let index = 0;
+  for (const win of windows) {
+    index += 1;
     if (!win || win.usedPercent === undefined) continue;
-    // hide 7d unless above threshold (claude-hud behavior)
     if (win.windowMinutes && win.windowMinutes >= 10080) {
       if (win.usedPercent < config.display.sevenDayThreshold) continue;
     }
+
     const used = win.usedPercent;
-    const value =
-      config.display.usageValue === 'remaining' ? Math.max(0, 100 - used) : used;
-    const valueLabel =
-      config.display.usageValue === 'remaining' ? labels.remaining : labels.used;
+    const value = config.display.usageValue === 'remaining' ? Math.max(0, 100 - used) : used;
+    const wl = windowLabel(win.windowMinutes);
     const reset = formatReset(
       win.resetsAt,
       win.windowMinutes,
@@ -54,16 +56,23 @@ export function renderUsageLine(
       config.display.timeFormat,
       config.display.showResetLabel,
     );
-    const wl = windowLabel(win.windowMinutes);
+
     if (config.display.usageCompact) {
+      // 5h: 25% (1h 30m)
       parts.push(`${wl || labels.usage}: ${Math.round(value)}%${reset ? ` (${reset})` : ''}`);
-    } else {
-      parts.push(
-        `${wl || labels.usage} ${bar(used, color, 60, 80)} ${Math.round(value)}% ${valueLabel}${
-          reset ? ` (${reset})` : ''
-        }`,
-      );
+      continue;
     }
+
+    // First window uses "Usage" label like claude-hud; subsequent use 5h/7d
+    const labelText = index === 1 && (!wl || wl === '5h') ? labels.usage : wl || labels.usage;
+    const resetSuffix = reset
+      ? config.display.showResetLabel
+        ? ` (${reset})`
+        : ` (${reset})`
+      : '';
+    parts.push(
+      `${labelText} ${bar(used, color)} ${Math.round(value)}%${resetSuffix}`,
+    );
   }
 
   if (!parts.length) return null;

@@ -30,11 +30,11 @@ export const DEFAULT_ELEMENT_ORDER: HudElement[] = [
   'tools',
   'agents',
   'todos',
+  'sessionTime',
+  'cost',
   'skills',
   'mcp',
   'promptCache',
-  'sessionTime',
-  'cost',
   'environment',
   'memory',
 ];
@@ -108,29 +108,36 @@ export function displayForPreset(preset: PresetName): DisplayConfig {
       showTools: true,
       showTodos: true,
       showAgents: true,
-      // Keep context line readable: percent + window, no heavy breakdown.
+      // claude-hud default density: no token breakdown chrome on context line
       showTokenBreakdown: false,
+      showTokens: true,
+      showUsage: true,
+      showProvider: false,
+      showCost: false,
+      showDuration: false,
+      showPromptCache: false,
+      showSkills: false,
+      showMcp: false,
     };
   }
 
-  // full — claude-hud "everything useful", but avoid always-on chrome noise
+  // full — activity + optional detail lines (still quieter than a debug dump)
   return {
     ...base,
     showAheadBehind: true,
     showTools: true,
     showTodos: true,
     showAgents: true,
-    showTokenBreakdown: true,
+    showTokenBreakdown: false,
     showCost: true,
     showDuration: true,
     showSkills: true,
     showMcp: true,
     showPromptCache: true,
     showCompactions: true,
-    // Off by default even in full: high-noise / low-signal for most sessions
     showMemory: false,
     showEnvironment: false,
-    showProvider: true,
+    showProvider: false,
     showVersion: false,
   };
 }

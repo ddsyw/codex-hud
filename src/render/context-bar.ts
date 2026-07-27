@@ -41,5 +41,5 @@ export function renderContextBar(
   }
 
   if (parts.length === 0) return null;
-  return parts.join('  ');
+  return parts.join(' ');
 }

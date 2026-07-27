@@ -14,16 +14,26 @@ Feature coverage targets claude-hud’s information model (context, usage, tools
 
 ## Visual density (claude-hud style)
 
+claude-hud default is effectively **2 lines + optional activity**:
+
+```text
+[gpt-5.5 high] │ codex-hub  git:(main*)
+Context █████░░░░░ 45%  90k/200k │ Usage ████░░░░░░ 25%
+◐ Shell: git status | ✓ Edit ×2
+▸ Render HUD (1/3)
+```
+
 | Preset | What you see |
 |--------|----------------|
-| **minimal** | Model + context bar |
-| **essential** | Identity + context/usage + tools/agents/todos |
-| **full** | Essential + duration/skills/MCP/cache/cost/compactions (memory/env/version off by default to reduce noise) |
+| **minimal** | `[model]` + context bar |
+| **essential** (recommended) | claude-hud default density: identity + context/usage + tools/agents/todos |
+| **full** | essential + duration / cost / skills / MCP / cache / compactions |
 
-Default expanded layout aims for claude-hud’s dense top block:
-1. model / project / git
-2. context (+ usage when available)
-3. activity lines only when present
+Formatting mirrors claude-hud:
+- model badge: `[name effort]`
+- git: `git:(branch*)` / `jj:(change)`
+- tools: last 2 running + top 4 completed names (from last 20 tool events)
+- context ∥ usage joined with ` │ `
 
 ## Features
 

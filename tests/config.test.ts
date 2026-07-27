@@ -30,7 +30,7 @@ test('full preset enables cost duration skills mcp cache, not noisy chrome', () 
   assert.equal(cfg.display.showMemory, false);
   assert.equal(cfg.display.showEnvironment, false);
   assert.equal(cfg.display.showVersion, false);
-  assert.equal(cfg.display.showProvider, true);
+  assert.equal(cfg.display.showProvider, false);
 });
 
 test('mergeConfig preserves custom thresholds and display overrides', () => {

@@ -1,60 +1,71 @@
 import type { ToolEntry } from '../types.js';
 import { paint } from './colors.js';
 
-const MAX_SEGMENTS = 6;
+/** Match claude-hud: toolsMaxVisible default 4, running slice(-2). */
+const DEFAULT_MAX_VISIBLE = 4;
 
 function toolLabel(tool: ToolEntry): string {
   const name = tool.displayName ?? tool.name;
-  const summary = tool.summary ? `: ${tool.summary}` : '';
-  return `${name}${summary}`;
+  return name;
+}
+
+function truncatePath(path: string, maxLen = 20): string {
+  const normalized = path.replace(/\\/g, '/');
+  if (normalized.length <= maxLen) return normalized;
+  const parts = normalized.split('/');
+  const filename = parts.pop() || normalized;
+  if (filename.length >= maxLen) return `${filename.slice(0, maxLen - 3)}...`;
+  return `.../${filename}`;
 }
 
 export function renderToolsLine(
   tools: ToolEntry[],
   color: boolean,
   moreLabel = 'more',
+  maxVisible = DEFAULT_MAX_VISIBLE,
 ): string | null {
   if (!tools.length) return null;
 
   const running = tools.filter((t) => t.status === 'running');
-  const finished = tools.filter((t) => t.status !== 'running');
-  const segments: string[] = [];
+  const finished = tools.filter((t) => t.status === 'done' || t.status === 'error');
+  const parts: string[] = [];
 
-  for (const tool of running.slice(-3)) {
-    segments.push(paint(`◐ ${toolLabel(tool)}`, 'yellow', color));
+  // claude-hud: only last 2 running tools
+  for (const tool of running.slice(-2)) {
+    const name = paint(toolLabel(tool), 'cyan', color);
+    const target = tool.summary ? paint(`: ${truncatePath(tool.summary)}`, 'dim', color) : '';
+    parts.push(`${paint('◐', 'yellow', color)} ${name}${target}`);
   }
 
-  const counts = new Map<string, { done: number; error: number }>();
+  const toolCounts = new Map<string, { done: number; error: number }>();
   for (const tool of finished) {
-    const key = tool.displayName ?? tool.name;
-    const cur = counts.get(key) ?? { done: 0, error: 0 };
+    const key = toolLabel(tool);
+    const cur = toolCounts.get(key) ?? { done: 0, error: 0 };
     if (tool.status === 'error') cur.error += 1;
     else cur.done += 1;
-    counts.set(key, cur);
+    toolCounts.set(key, cur);
   }
 
-  const collapsed = [...counts.entries()]
-    .map(([name, c]) => ({ name, ...c, total: c.done + c.error }))
-    .sort((a, b) => b.total - a.total);
+  const sorted = [...toolCounts.entries()].sort(
+    (a, b) => b[1].done + b[1].error - (a[1].done + a[1].error),
+  );
+  const visible = maxVisible === 0 ? sorted : sorted.slice(0, maxVisible);
 
-  for (const item of collapsed) {
-    if (segments.length >= MAX_SEGMENTS) break;
-    if (item.error > 0 && item.done === 0) {
-      segments.push(paint(`✗ ${item.name} ×${item.error}`, 'red', color));
-    } else if (item.error > 0) {
-      segments.push(paint(`✓ ${item.name} ×${item.done}`, 'green', color));
-      if (segments.length < MAX_SEGMENTS) {
-        segments.push(paint(`✗ ${item.name} ×${item.error}`, 'red', color));
-      }
-    } else {
-      segments.push(paint(`✓ ${item.name} ×${item.done}`, 'green', color));
+  for (const [name, c] of visible) {
+    if (c.done > 0) {
+      parts.push(`${paint('✓', 'green', color)} ${name} ${paint(`×${c.done}`, 'dim', color)}`);
+    }
+    if (c.error > 0) {
+      parts.push(`${paint('✗', 'red', color)} ${name} ${paint(`×${c.error}`, 'dim', color)}`);
     }
   }
 
-  const overflow = Math.max(0, running.length + collapsed.length - segments.length);
-  if (overflow > 0) segments.push(paint(`+${overflow} ${moreLabel}`, 'dim', color));
-  if (segments.length === 0) return null;
-  return segments.join(paint(' | ', 'dim', color));
+  const hidden = maxVisible === 0 ? 0 : sorted.length - visible.length;
+  if (hidden > 0) parts.push(paint(`+${hidden} ${moreLabel}`, 'dim', color));
+
+  if (!parts.length) return null;
+  // claude-hud joins with " | " (spaces around pipe)
+  return parts.join(' | ');
 }
 
 export function renderToolsCompact(

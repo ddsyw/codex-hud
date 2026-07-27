@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
-const MAX_TOOL_HISTORY = 50;
+const MAX_TOOL_HISTORY = 20;
+const MAX_AGENT_HISTORY = 10;
 const SUMMARY_MAX = 48;
 function asRecord(value) {
     return typeof value === 'object' && value !== null ? value : null;
@@ -345,8 +346,8 @@ export function applyRolloutLine(snapshot, line) {
                     next.agents[aidx] = agent;
                 else
                     next.agents.push(agent);
-                if (next.agents.length > MAX_TOOL_HISTORY)
-                    next.agents = next.agents.slice(-MAX_TOOL_HISTORY);
+                if (next.agents.length > MAX_AGENT_HISTORY)
+                    next.agents = next.agents.slice(-MAX_AGENT_HISTORY);
             }
             if (isCloseAgent(name)) {
                 const parsed = parseAgentArgs(payload.arguments);

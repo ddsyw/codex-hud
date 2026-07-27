@@ -9,7 +9,8 @@ import type {
   ToolStatus,
 } from '../types.js';
 
-const MAX_TOOL_HISTORY = 50;
+const MAX_TOOL_HISTORY = 20;
+const MAX_AGENT_HISTORY = 10;
 const SUMMARY_MAX = 48;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -351,7 +352,7 @@ export function applyRolloutLine(snapshot: SessionSnapshot, line: string): Sessi
         const aidx = next.agents.findIndex((a) => a.id === agent.id);
         if (aidx >= 0) next.agents[aidx] = agent;
         else next.agents.push(agent);
-        if (next.agents.length > MAX_TOOL_HISTORY) next.agents = next.agents.slice(-MAX_TOOL_HISTORY);
+        if (next.agents.length > MAX_AGENT_HISTORY) next.agents = next.agents.slice(-MAX_AGENT_HISTORY);
       }
 
       if (isCloseAgent(name)) {
