@@ -88,7 +88,7 @@ export function helpText() {
 Usage:
   codex-hud once  [--cwd <path>] [--session <id|path>] [--no-color]
   codex-hud watch [--cwd <path>] [--session <id|path>] [--interval-ms 300]
-  codex-hud setup [--preset essential|full|minimal] [--native-statusline] [--language en|zh|zh-Hant]
+  codex-hud setup [--preset full|essential|minimal] [--native-statusline] [--language en|zh|zh-Hant]
   codex-hud configure [--interactive] [--preset ...] [--layout expanded|compact] [--language ...] [--native-statusline]
   codex-hud help
 
@@ -190,11 +190,11 @@ export async function runCli(argv, env = process.env) {
             }
         }
         else {
-            const preset = args.preset ?? existing.preset ?? 'essential';
+            const preset = args.preset ?? existing.preset ?? 'full';
             config = args.preset ? applyPreset(preset, existing) : { ...existing, display: { ...existing.display } };
             config = applyCliConfigOverrides(config, args);
             if (args.command === 'setup' && !args.preset) {
-                config = applyPreset('essential', existing);
+                config = applyPreset('full', existing);
                 config = applyCliConfigOverrides(config, args);
             }
         }

@@ -142,7 +142,7 @@ export function displayForPreset(preset: PresetName): DisplayConfig {
   };
 }
 
-export function defaultConfig(preset: PresetName = 'essential'): HudConfig {
+export function defaultConfig(preset: PresetName = 'full'): HudConfig {
   return {
     preset,
     lineLayout: 'expanded',
@@ -181,7 +181,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function asPreset(value: unknown): PresetName {
   if (value === 'full' || value === 'essential' || value === 'minimal') return value;
-  return 'essential';
+  return 'full';
 }
 
 function asLayout(value: unknown): HudConfig['lineLayout'] {
@@ -234,7 +234,7 @@ function asElementOrder(value: unknown, fallback: HudElement[]): HudElement[] {
   return out.length ? out : [...fallback];
 }
 
-export function mergeConfig(partial: unknown, fallbackPreset: PresetName = 'essential'): HudConfig {
+export function mergeConfig(partial: unknown, fallbackPreset: PresetName = 'full'): HudConfig {
   const base = defaultConfig(fallbackPreset);
   if (!isObject(partial)) return base;
 
@@ -341,7 +341,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HudConfig {
     const raw = fs.readFileSync(configPath, 'utf8');
     return mergeConfig(JSON.parse(raw));
   } catch {
-    return defaultConfig('essential');
+    return defaultConfig('full');
   }
 }
 

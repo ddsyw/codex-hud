@@ -25,9 +25,9 @@ Context █████░░░░░ 45%  90k/200k │ Usage ████░�
 
 | Preset | What you see |
 |--------|----------------|
+| **full** (default) | identity + context/usage + tools/agents/todos + duration / cost / skills / MCP / cache / compactions |
+| **essential** | denser claude-hud-like core: identity + context/usage + tools/agents/todos |
 | **minimal** | `[model]` + context bar |
-| **essential** (recommended) | claude-hud default density: identity + context/usage + tools/agents/todos |
-| **full** | essential + duration / cost / skills / MCP / cache / compactions |
 
 Formatting mirrors claude-hud:
 - model badge: `[name effort]`
@@ -74,7 +74,9 @@ codex plugin add codex-hud@codex-hud
 
 # 3) Setup config (+ optional native single-line statusline)
 PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
-node "$PLUGIN_ROOT/dist/src/index.js" setup --preset essential --native-statusline
+node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline
+# setup with no --preset also defaults to full
+# node "$PLUGIN_ROOT/dist/src/index.js" setup --native-statusline
 
 # 4) Start companion multi-line HUD
 node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
@@ -90,9 +92,9 @@ In a Codex session you can also ask: `use codex-hud-setup` / `configure codex-hu
 ### Local (developers)
 
 ```bash
-./scripts/install-local.sh essential --native-statusline
-# or full:
+./scripts/install-local.sh            # defaults to full
 ./scripts/install-local.sh full --native-statusline
+./scripts/install-local.sh essential --native-statusline
 ```
 
 Manual local:
@@ -101,7 +103,7 @@ Manual local:
 npm install && npm run build
 codex plugin marketplace add "$PWD"
 codex plugin add codex-hud@codex-hud
-node dist/src/index.js setup --preset essential --native-statusline --language zh
+node dist/src/index.js setup --preset full --native-statusline --language zh
 ```
 
 ## Usage
@@ -119,6 +121,41 @@ node dist/src/index.js once --cwd "$PWD" --no-color
 # interactive configure (claude-hud:configure equivalent)
 node dist/src/index.js configure --interactive
 ```
+
+## Switch preset
+
+Install defaults to **full**. Switch anytime:
+
+```bash
+# full (default): tools/agents/todos + MCP/skills/cost/duration/cache/...
+node dist/src/index.js configure --preset full
+
+# essential: denser core only (no MCP/skills/cost lines by default)
+node dist/src/index.js configure --preset essential
+
+# minimal: model + context bar
+node dist/src/index.js configure --preset minimal
+
+# interactive toggles
+node dist/src/index.js configure --interactive
+```
+
+After switching, restart companion `watch` (or it picks up config on the next refresh if already running and file mtime is re-read — safest is restart):
+
+```bash
+node dist/src/index.js watch --cwd "$PWD"
+```
+
+Installed plugin path example:
+
+```bash
+PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
+node "$PLUGIN_ROOT/dist/src/index.js" configure --preset essential
+node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
+```
+
+> Note: Codex built-in `tui.status_line` only shows native items (e.g. Context %).  
+> Tools / agents / MCP / cost live in the **companion HUD**, not inside the Codex footer.
 
 ### Example expanded frame
 

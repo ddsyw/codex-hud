@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-PRESET="${1:-essential}"
+PRESET="${1:-full}"
 NATIVE="${2:-}"
 
 echo "==> Building codex-hud"

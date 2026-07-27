@@ -121,7 +121,7 @@ export function displayForPreset(preset) {
         showVersion: false,
     };
 }
-export function defaultConfig(preset = 'essential') {
+export function defaultConfig(preset = 'full') {
     return {
         preset,
         lineLayout: 'expanded',
@@ -159,7 +159,7 @@ function isObject(value) {
 function asPreset(value) {
     if (value === 'full' || value === 'essential' || value === 'minimal')
         return value;
-    return 'essential';
+    return 'full';
 }
 function asLayout(value) {
     return value === 'compact' ? 'compact' : 'expanded';
@@ -213,7 +213,7 @@ function asElementOrder(value, fallback) {
     const out = value.filter((x) => typeof x === 'string' && allowed.has(x));
     return out.length ? out : [...fallback];
 }
-export function mergeConfig(partial, fallbackPreset = 'essential') {
+export function mergeConfig(partial, fallbackPreset = 'full') {
     const base = defaultConfig(fallbackPreset);
     if (!isObject(partial))
         return base;
@@ -314,7 +314,7 @@ export function loadConfig(env = process.env) {
         return mergeConfig(JSON.parse(raw));
     }
     catch {
-        return defaultConfig('essential');
+        return defaultConfig('full');
     }
 }
 export function saveConfig(config, env = process.env) {

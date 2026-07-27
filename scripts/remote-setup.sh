@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PRESET="${1:-essential}"
+PRESET="${1:-full}"
 NATIVE="${2:-}"
 CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
 CACHE_ROOT="$CODEX_HOME/plugins/cache/codex-hud/codex-hud"

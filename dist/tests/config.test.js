@@ -4,6 +4,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { applyPreset, defaultConfig, loadConfig, mergeConfig, saveConfig } from '../src/config.js';
+test('defaultConfig() uses full preset', () => {
+    const cfg = defaultConfig();
+    assert.equal(cfg.preset, 'full');
+    assert.equal(cfg.display.showMcp, true);
+    assert.equal(cfg.display.showSkills, true);
+    assert.equal(cfg.display.showCost, true);
+});
 test('default essential preset enables tools and todos', () => {
     const cfg = defaultConfig('essential');
     assert.equal(cfg.display.showTools, true);
