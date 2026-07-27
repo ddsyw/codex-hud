@@ -109,18 +109,35 @@ node dist/src/index.js setup --preset full --native-statusline --language zh
 ## Usage
 
 ```bash
-# live companion
+# floating overlay window (recommended while using Codex)
+node dist/src/index.js float --cwd "$PWD"
+
+# live companion in current terminal
 node dist/src/index.js watch --cwd "$PWD"
 
 # one frame
 node dist/src/index.js once --cwd "$PWD" --no-color
 
-# tmux split
+# tmux split (optional)
 ./scripts/tmux-hud.sh
 
 # interactive configure (claude-hud:configure equivalent)
 node dist/src/index.js configure --interactive
 ```
+
+### Floating overlay
+
+Codex has no multi-line footer API. Use a small always-on-top window instead of tmux:
+
+```bash
+PLUGIN_ROOT="$HOME/.codex/plugins/cache/codex-hud/codex-hud/0.2.0"
+node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
+```
+
+- Shows the same full/essential HUD (tools, agents, MCP, cost, …)
+- Stays above other windows; drag the title bar to move
+- Close with `Esc` / `⌘W`
+- Needs `python3` with tkinter (macOS system Python usually works)
 
 ## Switch preset
 

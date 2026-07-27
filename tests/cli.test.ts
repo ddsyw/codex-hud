@@ -16,3 +16,10 @@ test('isHudDisabled treats truthy values as disabled', () => {
   assert.equal(isHudDisabled({ CODEX_HUD_DISABLE: 'false' }), false);
   assert.equal(isHudDisabled({}), false);
 });
+
+test('parseArgs accepts float command', () => {
+  const args = parseArgs(['float', '--cwd', '/tmp/proj', '--interval-ms', '500']);
+  assert.equal(args.command, 'float');
+  assert.equal(args.cwd, '/tmp/proj');
+  assert.equal(args.intervalMs, 500);
+});

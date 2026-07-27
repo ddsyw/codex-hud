@@ -10,6 +10,7 @@
   "files": [
     "dist/",
     "src/",
+    "scripts/",
     "skills/",
     ".codex-plugin/"
   ],

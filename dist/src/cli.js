@@ -6,6 +6,7 @@ import { stdin as input, stdout as output } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { applyPreset, loadConfig, saveConfig } from './config.js';
 import { patchNativeStatusLine } from './native-statusline.js';
+import { floatHud } from './float.js';
 import { buildFrame, isHudDisabled, watchHud } from './watch.js';
 import { shouldUseColor } from './render/colors.js';
 import { resolveLanguage } from './i18n/labels.js';
@@ -14,7 +15,7 @@ export function parseArgs(argv) {
     let command = 'help';
     if (args[0] && !args[0].startsWith('-')) {
         const cmd = args.shift();
-        if (cmd === 'once' || cmd === 'watch' || cmd === 'setup' || cmd === 'configure' || cmd === 'help') {
+        if (cmd === 'once' || cmd === 'watch' || cmd === 'float' || cmd === 'setup' || cmd === 'configure' || cmd === 'help') {
             command = cmd;
         }
         else {
@@ -88,9 +89,14 @@ export function helpText() {
 Usage:
   codex-hud once  [--cwd <path>] [--session <id|path>] [--no-color]
   codex-hud watch [--cwd <path>] [--session <id|path>] [--interval-ms 300]
+  codex-hud float [--cwd <path>] [--session <id|path>] [--interval-ms 300]
   codex-hud setup [--preset full|essential|minimal] [--native-statusline] [--language en|zh|zh-Hant]
   codex-hud configure [--interactive] [--preset ...] [--layout expanded|compact] [--language ...] [--native-statusline]
   codex-hud help
+
+Float window (macOS/Linux):
+  Always-on-top companion overlay showing tools / agents / MCP / cost.
+  Requires python3 + tkinter. Close with Esc / ⌘W.
 
 Environment:
   CODEX_HOME           Codex home (default: ~/.codex)
@@ -174,7 +180,7 @@ export async function runCli(argv, env = process.env) {
         process.stdout.write(helpText());
         return 0;
     }
-    if (isHudDisabled(env) && (args.command === 'once' || args.command === 'watch')) {
+    if (isHudDisabled(env) && (args.command === 'once' || args.command === 'watch' || args.command === 'float')) {
         return 0;
     }
     if (args.command === 'setup' || args.command === 'configure') {
@@ -215,9 +221,10 @@ export async function runCli(argv, env = process.env) {
         }
         const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
         const entry = path.join(pluginRoot, 'dist', 'src', 'index.js');
-        process.stdout.write('\nStart companion HUD in another terminal:\n');
+        process.stdout.write('\nStart floating HUD overlay (recommended):\n');
+        process.stdout.write(`  node ${entry} float --cwd "${process.cwd()}"\n`);
+        process.stdout.write('\nOr terminal companion / tmux:\n');
         process.stdout.write(`  node ${entry} watch --cwd "${process.cwd()}"\n`);
-        process.stdout.write('\ntmux example:\n');
         process.stdout.write(`  tmux split-window -v "node ${entry} watch --cwd '${process.cwd()}'"\n`);
         if (!fs.existsSync(entry)) {
             process.stdout.write(`\nNote: build first with npm run build (missing ${entry}).\n`);
@@ -243,6 +250,22 @@ export async function runCli(argv, env = process.env) {
         });
         process.stdout.write(`${frame}\n`);
         return 0;
+    }
+    if (args.command === 'float') {
+        await floatHud({
+            cwd: args.cwd,
+            session: args.session,
+            intervalMs: args.intervalMs,
+            config,
+            env,
+            width: args.width,
+            noGit: args.noGit,
+        });
+        return 0;
+    }
+    if (args.command !== 'watch') {
+        process.stderr.write(`Unknown command: ${args.command}\n\n${helpText()}`);
+        return 1;
     }
     await watchHud({
         cwd: args.cwd,

@@ -25,6 +25,11 @@ node "$PLUGIN_ROOT/dist/src/index.js" setup --preset full --native-statusline
 # node "$PLUGIN_ROOT/dist/src/index.js" setup --native-statusline
 
 node "$PLUGIN_ROOT/dist/src/index.js" once --cwd "$PWD" --no-color
+
+# preferred while using Codex: always-on-top floating window
+node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD"
+
+# or terminal companion / tmux
 node "$PLUGIN_ROOT/dist/src/index.js" watch --cwd "$PWD"
 ```
 
