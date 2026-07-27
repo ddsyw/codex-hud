@@ -23,8 +23,11 @@ test('parses model, tokens, tools, and plan from rollout fixture', () => {
     assert.ok(exec);
     assert.equal(exec?.status, 'done');
     assert.equal(exec?.summary, 'git status');
-    const patch = snap.tools.find((t) => t.name === 'apply_patch');
+    const patch = snap.tools.find((t) => t.name === 'apply_patch' || t.name.endsWith('apply_patch'));
     assert.equal(patch?.status, 'running');
+    assert.ok((snap.agents?.length ?? 0) >= 1);
+    assert.equal(snap.agents?.[0]?.agentType, 'worker');
+    assert.equal(snap.agents?.[0]?.status, 'running');
 });
 test('ignores malformed lines', () => {
     const snap = parseRolloutContent('not-json\n{"timestamp":"t","type":"session_meta","payload":{"session_id":"x","cwd":"/a"}}\n');

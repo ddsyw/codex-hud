@@ -6,6 +6,7 @@ export function renderContextBar(
   snapshot: SessionSnapshot,
   config: HudConfig,
   color: boolean,
+  contextLabel = 'Context',
 ): string | null {
   const { display, thresholds } = config;
   if (!display.showContextBar && !display.showTokens) return null;
@@ -20,9 +21,9 @@ export function renderContextBar(
     let barColor: ColorName = 'green';
     if (pct >= thresholds.contextCritical) barColor = 'red';
     else if (pct >= thresholds.contextWarning) barColor = 'yellow';
-    parts.push(`Context ${paint(bar, barColor, color)} ${Math.round(pct)}%`);
+    parts.push(`${contextLabel} ${paint(bar, barColor, color)} ${Math.round(pct)}%`);
   } else if (display.showContextBar && pct === null) {
-    parts.push(`Context ${paint('??????????', 'dim', color)} n/a`);
+    parts.push(`${contextLabel} ${paint('??????????', 'dim', color)} n/a`);
   }
 
   if (display.showTokens && (snapshot.totalTokens !== undefined || snapshot.contextWindow !== undefined)) {

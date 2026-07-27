@@ -8,35 +8,24 @@ description: Install and configure codex-hud companion multi-line HUD for Codex,
 ## Goal
 Get the companion HUD running for the current machine and optionally configure Codex's native statusline.
 
-## Steps
+## Preferred path
+```bash
+./scripts/install-local.sh essential
+# or with native statusline
+./scripts/install-local.sh essential --native-statusline
+```
 
-1. Locate the plugin root (this repository / installed plugin directory).
-2. Install deps and build if needed:
-   ```bash
-   npm install
-   npm run build
-   ```
-3. Run setup with a preset:
-   ```bash
-   node dist/index.js setup --preset essential
-   ```
-   Options:
-   - `--preset essential|full|minimal`
-   - `--native-statusline` to patch `~/.codex/config.toml` `[tui].status_line`
-4. Verify one frame:
-   ```bash
-   node dist/index.js once --cwd "$PWD" --no-color
-   ```
-5. Start the companion in another terminal or tmux pane:
-   ```bash
-   node /absolute/path/to/codex-hud/dist/index.js watch --cwd "$PWD"
-   ```
-   tmux:
-   ```bash
-   tmux split-window -v "node /absolute/path/to/codex-hud/dist/index.js watch --cwd '$PWD'"
-   ```
+## Manual steps
+1. `npm install && npm run build`
+2. `codex plugin marketplace add <plugin-root>`
+3. `codex plugin add codex-hud@codex-hub`
+4. `node dist/src/index.js setup --preset essential [--native-statusline] [--language zh]`
+5. Verify: `node dist/src/index.js once --cwd "$PWD" --no-color`
+6. Companion:
+   - `node dist/src/index.js watch --cwd "$PWD"`
+   - or `./scripts/tmux-hud.sh`
 
 ## Notes
-- Data source is local Codex rollouts under `$CODEX_HOME/sessions` (default `~/.codex/sessions`).
-- Disable temporarily with `CODEX_HUD_DISABLE=1`.
-- Config lives at `$CODEX_HOME/plugins/codex-hud/config.json`.
+- Data source: `$CODEX_HOME/sessions`
+- Config: `$CODEX_HOME/plugins/codex-hud/config.json`
+- Disable: `CODEX_HUD_DISABLE=1`

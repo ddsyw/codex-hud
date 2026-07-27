@@ -1,0 +1,19 @@
+{
+  "name": "codex-hub",
+  "owner": {
+    "name": "codex-hub"
+  },
+  "metadata": {
+    "description": "Companion multi-line HUD for Codex CLI",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "codex-hud",
+      "source": "./",
+      "description": "Live companion HUD for Codex sessions: context, tools, agents, plan progress",
+      "category": "monitoring",
+      "tags": ["hud", "statusline", "codex", "monitoring"]
+    }
+  ]
+}

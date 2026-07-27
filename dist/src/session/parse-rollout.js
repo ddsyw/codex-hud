@@ -89,9 +89,51 @@ function outputLooksError(output) {
         return false;
     return /exit(?:ed)? with code (?!0)\d+/i.test(output) || /\bError\b/.test(output.slice(0, 200));
 }
+function toolNameOf(payload) {
+    const name = asString(payload.name) ?? 'tool';
+    const ns = asString(payload.namespace);
+    if (ns && !name.includes('__'))
+        return `${ns}__${name}`;
+    return name;
+}
+function isSpawnAgent(name) {
+    return name === 'spawn_agent' || name.endsWith('__spawn_agent') || name === 'multi_agent_v1__spawn_agent';
+}
+function isCloseAgent(name) {
+    return name === 'close_agent' || name.endsWith('__close_agent') || name === 'multi_agent_v1__close_agent';
+}
+function parseAgentArgs(argsRaw) {
+    let args = null;
+    if (typeof argsRaw === 'string') {
+        try {
+            args = asRecord(JSON.parse(argsRaw));
+        }
+        catch {
+            return {};
+        }
+    }
+    else {
+        args = asRecord(argsRaw);
+    }
+    if (!args)
+        return {};
+    const agentType = asString(args.agent_type) ?? asString(args.agentType) ?? 'agent';
+    const message = asString(args.message) ?? '';
+    const summary = message ? truncate(message.split(/\n/)[0] ?? message, 40) : undefined;
+    const target = asString(args.target) ?? asString(args.id);
+    return { agentType, summary, target };
+}
+function extractAgentIdFromOutput(output) {
+    if (typeof output !== 'string')
+        return undefined;
+    const m = output.match(/\bagent[_ ]?id\b["'\s:]+([a-zA-Z0-9_-]+)/i) ||
+        output.match(/\bid\b["'\s:]+([a-zA-Z0-9_-]{6,})/i);
+    return m?.[1];
+}
 export function emptySnapshot(partial = {}) {
     return {
         tools: [],
+        agents: [],
         todos: [],
         ...partial,
     };
@@ -110,6 +152,7 @@ export function applyRolloutLine(snapshot, line) {
     const next = {
         ...snapshot,
         tools: [...snapshot.tools],
+        agents: [...(snapshot.agents ?? [])],
         todos: [...snapshot.todos],
     };
     const ts = asString(event.timestamp);
@@ -172,7 +215,7 @@ export function applyRolloutLine(snapshot, line) {
     if (type === 'response_item') {
         const itemType = asString(payload.type);
         if (itemType === 'function_call') {
-            const name = asString(payload.name) ?? 'tool';
+            const name = toolNameOf(payload);
             const callId = asString(payload.call_id) ?? asString(payload.id) ?? `tool-${next.tools.length + 1}`;
             const summary = summarizeTool(name, payload.arguments);
             const entry = {
@@ -187,10 +230,41 @@ export function applyRolloutLine(snapshot, line) {
                 next.tools[existingIdx] = entry;
             else
                 next.tools.push(entry);
-            if (name === 'update_plan') {
+            if (name === 'update_plan' || name.endsWith('__update_plan')) {
                 const todos = parseTodosFromUpdatePlan(payload.arguments);
                 if (todos)
                     next.todos = todos;
+            }
+            if (isSpawnAgent(name)) {
+                const parsed = parseAgentArgs(payload.arguments);
+                const agent = {
+                    id: callId,
+                    agentType: parsed.agentType ?? 'agent',
+                    status: 'running',
+                    summary: parsed.summary,
+                    startedAt: ts ? Date.parse(ts) : Date.now(),
+                };
+                const aidx = next.agents.findIndex((a) => a.id === agent.id);
+                if (aidx >= 0)
+                    next.agents[aidx] = agent;
+                else
+                    next.agents.push(agent);
+                if (next.agents.length > MAX_TOOL_HISTORY) {
+                    next.agents = next.agents.slice(-MAX_TOOL_HISTORY);
+                }
+            }
+            if (isCloseAgent(name)) {
+                const parsed = parseAgentArgs(payload.arguments);
+                if (parsed.target) {
+                    const aidx = next.agents.findIndex((a) => a.id === parsed.target || a.id.includes(parsed.target));
+                    if (aidx >= 0) {
+                        next.agents[aidx] = {
+                            ...next.agents[aidx],
+                            status: 'done',
+                            endedAt: ts ? Date.parse(ts) : Date.now(),
+                        };
+                    }
+                }
             }
             if (next.tools.length > MAX_TOOL_HISTORY) {
                 next.tools = next.tools.slice(-MAX_TOOL_HISTORY);
@@ -202,14 +276,27 @@ export function applyRolloutLine(snapshot, line) {
             if (!callId)
                 return next;
             const idx = next.tools.findIndex((t) => t.id === callId);
-            if (idx < 0)
-                return next;
-            const status = outputLooksError(payload.output) ? 'error' : 'done';
-            next.tools[idx] = {
-                ...next.tools[idx],
-                status,
-                endedAt: ts ? Date.parse(ts) : Date.now(),
-            };
+            if (idx >= 0) {
+                const status = outputLooksError(payload.output) ? 'error' : 'done';
+                next.tools[idx] = {
+                    ...next.tools[idx],
+                    status,
+                    endedAt: ts ? Date.parse(ts) : Date.now(),
+                };
+                // If this was a spawn_agent call, try to re-key agent id from output.
+                const tool = next.tools[idx];
+                if (tool && isSpawnAgent(tool.name)) {
+                    const agentId = extractAgentIdFromOutput(payload.output) ?? callId;
+                    const aidx = next.agents.findIndex((a) => a.id === callId);
+                    if (aidx >= 0) {
+                        next.agents[aidx] = {
+                            ...next.agents[aidx],
+                            id: agentId,
+                            status: status === 'error' ? 'error' : 'running',
+                        };
+                    }
+                }
+            }
             return next;
         }
     }

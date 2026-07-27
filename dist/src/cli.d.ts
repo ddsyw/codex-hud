@@ -1,6 +1,6 @@
 import type { PresetName } from './types.js';
 export interface CliArgs {
-    command: 'once' | 'watch' | 'setup' | 'help';
+    command: 'once' | 'watch' | 'setup' | 'configure' | 'help';
     cwd?: string;
     session?: string;
     intervalMs?: number;
@@ -10,6 +10,8 @@ export interface CliArgs {
     color?: boolean;
     width?: number;
     noGit?: boolean;
+    language?: string;
+    layout?: 'expanded' | 'compact';
 }
 export declare function parseArgs(argv: string[]): CliArgs;
 export declare function helpText(): string;

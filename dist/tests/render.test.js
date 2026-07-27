@@ -13,6 +13,9 @@ const snapshot = {
         { id: '1', name: 'exec_command', status: 'done', summary: 'git status' },
         { id: '2', name: 'apply_patch', status: 'running', summary: 'src/index.ts' },
     ],
+    agents: [
+        { id: 'a1', agentType: 'worker', status: 'running', summary: 'Implement parser tests first' },
+    ],
     todos: [
         { step: 'Parse rollouts', status: 'completed' },
         { step: 'Render HUD', status: 'in_progress' },
@@ -33,7 +36,20 @@ test('expanded essential render includes context tools and todos', () => {
     assert.match(out, /Context/);
     assert.match(out, /64%/);
     assert.match(out, /apply_patch/);
+    assert.match(out, /worker: Implement parser tests first/);
     assert.match(out, /Render HUD \(1\/3\)/);
+});
+test('chinese labels render context title', () => {
+    const cfg = defaultConfig('essential');
+    cfg.language = 'zh-Hans';
+    const out = renderHud({
+        snapshot,
+        git: { branch: 'main', dirty: false },
+        config: cfg,
+        color: false,
+        width: 120,
+    });
+    assert.match(out, /上下文/);
 });
 test('compact layout is single line', () => {
     const cfg = defaultConfig('essential');

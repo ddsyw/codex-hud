@@ -1,6 +1,6 @@
 import { paint } from './colors.js';
 import { contextPercent, formatTokens } from './format.js';
-export function renderContextBar(snapshot, config, color) {
+export function renderContextBar(snapshot, config, color, contextLabel = 'Context') {
     const { display, thresholds } = config;
     if (!display.showContextBar && !display.showTokens)
         return null;
@@ -15,10 +15,10 @@ export function renderContextBar(snapshot, config, color) {
             barColor = 'red';
         else if (pct >= thresholds.contextWarning)
             barColor = 'yellow';
-        parts.push(`Context ${paint(bar, barColor, color)} ${Math.round(pct)}%`);
+        parts.push(`${contextLabel} ${paint(bar, barColor, color)} ${Math.round(pct)}%`);
     }
     else if (display.showContextBar && pct === null) {
-        parts.push(`Context ${paint('??????????', 'dim', color)} n/a`);
+        parts.push(`${contextLabel} ${paint('??????????', 'dim', color)} n/a`);
     }
     if (display.showTokens && (snapshot.totalTokens !== undefined || snapshot.contextWindow !== undefined)) {
         parts.push(`${formatTokens(snapshot.totalTokens)}/${formatTokens(snapshot.contextWindow)}`);

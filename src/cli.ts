@@ -7,9 +7,10 @@ import { patchNativeStatusLine } from './native-statusline.js';
 import type { PresetName } from './types.js';
 import { buildFrame, isHudDisabled, watchHud } from './watch.js';
 import { shouldUseColor } from './render/colors.js';
+import { resolveLanguage } from './i18n/labels.js';
 
 export interface CliArgs {
-  command: 'once' | 'watch' | 'setup' | 'help';
+  command: 'once' | 'watch' | 'setup' | 'configure' | 'help';
   cwd?: string;
   session?: string;
   intervalMs?: number;
@@ -19,6 +20,8 @@ export interface CliArgs {
   color?: boolean;
   width?: number;
   noGit?: boolean;
+  language?: string;
+  layout?: 'expanded' | 'compact';
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -26,7 +29,7 @@ export function parseArgs(argv: string[]): CliArgs {
   let command: CliArgs['command'] = 'help';
   if (args[0] && !args[0].startsWith('-')) {
     const cmd = args.shift()!;
-    if (cmd === 'once' || cmd === 'watch' || cmd === 'setup' || cmd === 'help') {
+    if (cmd === 'once' || cmd === 'watch' || cmd === 'setup' || cmd === 'configure' || cmd === 'help') {
       command = cmd;
     } else {
       throw new Error(`Unknown command: ${cmd}`);
@@ -67,6 +70,15 @@ export function parseArgs(argv: string[]): CliArgs {
       case '--no-git':
         out.noGit = true;
         break;
+      case '--language':
+        out.language = args.shift();
+        break;
+      case '--layout': {
+        const layout = args.shift();
+        if (layout === 'expanded' || layout === 'compact') out.layout = layout;
+        else throw new Error(`Invalid layout: ${layout}`);
+        break;
+      }
       case '--help':
       case '-h':
         out.command = 'help';
@@ -84,7 +96,8 @@ export function helpText(): string {
 Usage:
   codex-hud once  [--cwd <path>] [--session <id|path>] [--no-color]
   codex-hud watch [--cwd <path>] [--session <id|path>] [--interval-ms 300]
-  codex-hud setup [--preset essential|full|minimal] [--native-statusline]
+  codex-hud setup [--preset essential|full|minimal] [--native-statusline] [--language en|zh]
+  codex-hud configure [--preset ...] [--layout expanded|compact] [--language en|zh] [--native-statusline]
   codex-hud help
 
 Environment:
@@ -113,15 +126,20 @@ export async function runCli(argv: string[], env: NodeJS.ProcessEnv = process.en
     return 0;
   }
 
-  if (args.command === 'setup') {
-    const preset = args.preset ?? 'essential';
-    const config = applyPreset(preset, loadConfig(env));
+  if (args.command === 'setup' || args.command === 'configure') {
+    const existing = loadConfig(env);
+    const preset = args.preset ?? existing.preset ?? 'essential';
+    const config = args.preset ? applyPreset(preset, existing) : { ...existing };
+    if (args.layout) config.lineLayout = args.layout;
+    if (args.language) {
+      config.language = resolveLanguage(args.language);
+    }
     if (args.nativeStatusline) {
       config.nativeStatusLine.enabled = true;
     }
     const configPath = saveConfig(config, env);
     process.stdout.write(`Wrote config: ${configPath}\n`);
-    process.stdout.write(`Preset: ${config.preset}  layout: ${config.lineLayout}\n`);
+    process.stdout.write(`Preset: ${config.preset}  layout: ${config.lineLayout}  language: ${config.language}\n`);
 
     if (config.nativeStatusLine.enabled || args.nativeStatusline) {
       const tomlPath = path.join(env.CODEX_HOME?.trim() || path.join(os.homedir(), '.codex'), 'config.toml');

@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import { ensurePluginDir, getConfigPath } from './paths.js';
+import { resolveLanguage } from './i18n/labels.js';
 const DEFAULT_NATIVE_ITEMS = [
     'model-with-reasoning',
     'context-used',
@@ -28,6 +29,7 @@ export function displayForPreset(preset) {
                 showContextBar: true,
                 showModel: true,
                 showProject: false,
+                showAgents: false,
             };
         case 'full':
             return {
@@ -40,6 +42,7 @@ export function displayForPreset(preset) {
                 showContextBar: true,
                 showModel: true,
                 showProject: true,
+                showAgents: true,
             };
         case 'essential':
         default:
@@ -53,6 +56,7 @@ export function displayForPreset(preset) {
                 showContextBar: true,
                 showModel: true,
                 showProject: true,
+                showAgents: true,
             };
     }
 }
@@ -62,6 +66,7 @@ export function defaultConfig(preset = 'essential') {
         lineLayout: 'expanded',
         pathLevels: 1,
         refreshMs: 300,
+        language: 'en',
         display: displayForPreset(preset),
         thresholds: { ...DEFAULT_THRESHOLDS },
         nativeStatusLine: {
@@ -140,6 +145,7 @@ export function mergeConfig(partial, fallbackPreset = 'essential') {
         refreshMs: typeof partial.refreshMs === 'number' && partial.refreshMs >= 50
             ? partial.refreshMs
             : fromPreset.refreshMs,
+        language: resolveLanguage(typeof partial.language === 'string' ? partial.language : fromPreset.language),
         display,
         thresholds,
         nativeStatusLine,
@@ -176,6 +182,7 @@ export function applyPreset(preset, existing) {
         lineLayout: existing.lineLayout,
         pathLevels: existing.pathLevels,
         refreshMs: existing.refreshMs,
+        language: existing.language,
         thresholds: { ...existing.thresholds },
         nativeStatusLine: {
             enabled: existing.nativeStatusLine.enabled,

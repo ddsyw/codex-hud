@@ -17,6 +17,15 @@ export interface ToolEntry {
   endedAt?: number;
 }
 
+export interface AgentEntry {
+  id: string;
+  agentType: string;
+  status: ToolStatus;
+  summary?: string;
+  startedAt?: number;
+  endedAt?: number;
+}
+
 export interface RateLimitInfo {
   limitId?: string | null;
   primary?: unknown;
@@ -36,6 +45,7 @@ export interface SessionSnapshot {
   outputTokens?: number;
   cachedInputTokens?: number;
   tools: ToolEntry[];
+  agents: AgentEntry[];
   todos: TodoItem[];
   lastEventAt?: string;
   rateLimits?: RateLimitInfo | null;
@@ -58,6 +68,7 @@ export interface DisplayConfig {
   showContextBar: boolean;
   showModel: boolean;
   showProject: boolean;
+  showAgents: boolean;
 }
 
 export interface ThresholdConfig {
@@ -75,6 +86,7 @@ export interface HudConfig {
   lineLayout: LineLayout;
   pathLevels: 1 | 2 | 3 | 'full';
   refreshMs: number;
+  language: 'en' | 'zh' | 'zh-Hans';
   display: DisplayConfig;
   thresholds: ThresholdConfig;
   nativeStatusLine: NativeStatusLineConfig;

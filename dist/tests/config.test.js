@@ -39,4 +39,9 @@ test('saveConfig and loadConfig roundtrip under CODEX_HOME', () => {
     assert.equal(loaded.lineLayout, 'compact');
     assert.equal(loaded.display.showAheadBehind, true);
 });
+test('mergeConfig accepts chinese language aliases', () => {
+    const cfg = mergeConfig({ language: 'zh' });
+    assert.equal(cfg.language, 'zh-Hans');
+    assert.equal(cfg.display.showAgents, true);
+});
 //# sourceMappingURL=config.test.js.map

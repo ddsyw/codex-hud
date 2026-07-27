@@ -4,7 +4,7 @@ function toolLabel(tool) {
     const summary = tool.summary ? `: ${tool.summary}` : '';
     return `${tool.name}${summary}`;
 }
-export function renderToolsLine(tools, color) {
+export function renderToolsLine(tools, color, moreLabel = 'more') {
     if (!tools.length)
         return null;
     const running = tools.filter((t) => t.status === 'running');
@@ -44,20 +44,25 @@ export function renderToolsLine(tools, color) {
     }
     const overflow = Math.max(0, running.length + collapsed.length - segments.length);
     if (overflow > 0)
-        segments.push(paint(`+${overflow} more`, 'dim', color));
+        segments.push(paint(`+${overflow} ${moreLabel}`, 'dim', color));
     if (segments.length === 0)
         return null;
     return segments.join(paint(' | ', 'dim', color));
 }
-export function renderToolsCompact(tools) {
+export function renderToolsCompact(tools, labels = {
+    tools: 'Tools',
+    run: 'run',
+    done: 'done',
+    err: 'err',
+}) {
     if (!tools.length)
         return null;
     const running = tools.filter((t) => t.status === 'running').length;
     const done = tools.filter((t) => t.status === 'done').length;
     const error = tools.filter((t) => t.status === 'error').length;
-    const bits = [`${running} run`, `${done} done`];
+    const bits = [`${running} ${labels.run}`, `${done} ${labels.done}`];
     if (error)
-        bits.push(`${error} err`);
-    return `Tools ${bits.join(' / ')}`;
+        bits.push(`${error} ${labels.err}`);
+    return `${labels.tools} ${bits.join(' / ')}`;
 }
 //# sourceMappingURL=tools-line.js.map

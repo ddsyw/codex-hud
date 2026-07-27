@@ -1,3 +1,8 @@
 import type { ToolEntry } from '../types.js';
-export declare function renderToolsLine(tools: ToolEntry[], color: boolean): string | null;
-export declare function renderToolsCompact(tools: ToolEntry[]): string | null;
+export declare function renderToolsLine(tools: ToolEntry[], color: boolean, moreLabel?: string): string | null;
+export declare function renderToolsCompact(tools: ToolEntry[], labels?: {
+    tools: string;
+    run: string;
+    done: string;
+    err: string;
+}): string | null;

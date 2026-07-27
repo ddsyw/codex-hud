@@ -2,72 +2,87 @@
 
 Companion multi-line HUD for [Codex CLI](https://github.com/openai/codex), inspired by [claude-hud](https://github.com/jarrodwatts/claude-hud).
 
-Codex does not expose Claude Code's external multi-line statusline command API. **codex-hud** therefore:
+Codex does not expose Claude Code’s external multi-line statusline command API. **codex-hud** therefore:
 
 1. Renders a **companion terminal HUD** by reading local session rollouts under `~/.codex/sessions`
-2. Optionally configures Codex's **native single-line** `tui.status_line`
+2. Optionally configures Codex’s **native single-line** `tui.status_line`
 
-## Features (Essential)
+## Features
 
 - Model + reasoning effort
 - Project path + git branch / dirty marker
 - Context bar + token usage
-- Recent tool activity (running + completed counts)
+- Recent tool activity
+- Sub-agent activity (`spawn_agent` / `close_agent`)
 - Plan/todo progress from `update_plan`
 - Presets: `full` / `essential` / `minimal`
 - Layouts: `expanded` / `compact`
+- Labels: English / 中文 (`--language zh`)
 
-## Install (local plugin)
+## Quick install (local)
 
 ```bash
-git clone <this-repo> codex-hud
-cd codex-hud
-npm install
-npm run build
+./scripts/install-local.sh essential
+# optional native statusline:
+./scripts/install-local.sh essential --native-statusline
 ```
 
-Add a local marketplace entry pointing at this repo (or install via your preferred Codex plugin flow), then run setup:
+This builds the CLI, registers a local marketplace (`codex-hub`), installs the plugin when possible, and writes config.
+
+Manual equivalent:
 
 ```bash
-node dist/index.js setup --preset essential
-# optional native statusline:
-node dist/index.js setup --preset essential --native-statusline
+npm install && npm run build
+codex plugin marketplace add "$PWD"
+codex plugin add codex-hud@codex-hub
+node dist/src/index.js setup --preset essential
 ```
 
 ## Usage
 
-In a second terminal / tmux pane:
+One-shot frame:
 
 ```bash
-node dist/index.js watch --cwd /path/to/project
+node dist/src/index.js once --cwd "$PWD" --no-color
 ```
 
-One-shot frame (tests / scripts):
+Live companion:
 
 ```bash
-node dist/index.js once --cwd /path/to/project --no-color
+node dist/src/index.js watch --cwd "$PWD"
 ```
 
-### tmux
+tmux helper (split current session, or create one):
 
 ```bash
-tmux split-window -v "node /path/to/codex-hud/dist/index.js watch --cwd '$PWD'"
+./scripts/tmux-hud.sh
+# or
+./scripts/tmux-hud.sh /path/to/project
+```
+
+Configure later:
+
+```bash
+node dist/src/index.js configure --preset full --layout compact --language zh
+node dist/src/index.js configure --native-statusline
 ```
 
 ## Configuration
 
-`$CODEX_HOME/plugins/codex-hud/config.json` (default `~/.codex/plugins/codex-hud/config.json`)
+`$CODEX_HOME/plugins/codex-hud/config.json`
 
 ```json
 {
   "preset": "essential",
   "lineLayout": "expanded",
+  "language": "en",
   "pathLevels": 1,
   "refreshMs": 300,
   "display": {
     "showGit": true,
     "showDirty": true,
     "showTools": true,
+    "showAgents": true,
     "showTodos": true,
     "showContextBar": true,
     "showTokens": true,
@@ -95,16 +110,7 @@ Codex TUI → ~/.codex/sessions/**/rollout-*.jsonl
         multi-line companion HUD
 ```
 
-Parsed event types:
-
-- `session_meta`, `turn_context`
-- `event_msg.token_count` / `task_started`
-- `response_item.function_call` / `function_call_output`
-- `update_plan` tool arguments → todos
-
 ## Native statusline preset
-
-When enabled, setup writes:
 
 ```toml
 [tui]

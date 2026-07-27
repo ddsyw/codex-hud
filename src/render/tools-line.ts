@@ -8,7 +8,7 @@ function toolLabel(tool: ToolEntry): string {
   return `${tool.name}${summary}`;
 }
 
-export function renderToolsLine(tools: ToolEntry[], color: boolean): string | null {
+export function renderToolsLine(tools: ToolEntry[], color: boolean, moreLabel = 'more'): string | null {
   if (!tools.length) return null;
 
   const running = tools.filter((t) => t.status === 'running');
@@ -48,18 +48,26 @@ export function renderToolsLine(tools: ToolEntry[], color: boolean): string | nu
   }
 
   const overflow = Math.max(0, running.length + collapsed.length - segments.length);
-  if (overflow > 0) segments.push(paint(`+${overflow} more`, 'dim', color));
+  if (overflow > 0) segments.push(paint(`+${overflow} ${moreLabel}`, 'dim', color));
 
   if (segments.length === 0) return null;
   return segments.join(paint(' | ', 'dim', color));
 }
 
-export function renderToolsCompact(tools: ToolEntry[]): string | null {
+export function renderToolsCompact(
+  tools: ToolEntry[],
+  labels: { tools: string; run: string; done: string; err: string } = {
+    tools: 'Tools',
+    run: 'run',
+    done: 'done',
+    err: 'err',
+  },
+): string | null {
   if (!tools.length) return null;
   const running = tools.filter((t) => t.status === 'running').length;
   const done = tools.filter((t) => t.status === 'done').length;
   const error = tools.filter((t) => t.status === 'error').length;
-  const bits = [`${running} run`, `${done} done`];
-  if (error) bits.push(`${error} err`);
-  return `Tools ${bits.join(' / ')}`;
+  const bits = [`${running} ${labels.run}`, `${done} ${labels.done}`];
+  if (error) bits.push(`${error} ${labels.err}`);
+  return `${labels.tools} ${bits.join(' / ')}`;
 }
