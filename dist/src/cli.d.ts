@@ -12,6 +12,7 @@ export interface CliArgs {
     noGit?: boolean;
     language?: string;
     layout?: 'expanded' | 'compact';
+    interactive?: boolean;
 }
 export declare function parseArgs(argv: string[]): CliArgs;
 export declare function helpText(): string;

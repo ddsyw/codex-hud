@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import * as readline from 'node:readline/promises';
+import { stdin as input, stdout as output } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { applyPreset, loadConfig, saveConfig } from './config.js';
 import { patchNativeStatusLine } from './native-statusline.js';
@@ -66,6 +68,10 @@ export function parseArgs(argv) {
                     throw new Error(`Invalid layout: ${layout}`);
                 break;
             }
+            case '--interactive':
+            case '-i':
+                out.interactive = true;
+                break;
             case '--help':
             case '-h':
                 out.command = 'help';
@@ -77,13 +83,13 @@ export function parseArgs(argv) {
     return out;
 }
 export function helpText() {
-    return `codex-hud — companion multi-line HUD for Codex CLI
+    return `codex-hud — companion multi-line HUD for Codex CLI (claude-hud parity)
 
 Usage:
   codex-hud once  [--cwd <path>] [--session <id|path>] [--no-color]
   codex-hud watch [--cwd <path>] [--session <id|path>] [--interval-ms 300]
-  codex-hud setup [--preset essential|full|minimal] [--native-statusline] [--language en|zh]
-  codex-hud configure [--preset ...] [--layout expanded|compact] [--language en|zh] [--native-statusline]
+  codex-hud setup [--preset essential|full|minimal] [--native-statusline] [--language en|zh|zh-Hant]
+  codex-hud configure [--interactive] [--preset ...] [--layout expanded|compact] [--language ...] [--native-statusline]
   codex-hud help
 
 Environment:
@@ -91,6 +97,68 @@ Environment:
   CODEX_HUD_DISABLE=1  Disable HUD output
   NO_COLOR             Disable ANSI colors
 `;
+}
+async function interactiveConfigure(existing) {
+    const rl = readline.createInterface({ input, output });
+    try {
+        const presetAns = (await rl.question(`Preset [full/essential/minimal] (${existing.preset}): `)).trim();
+        const preset = presetAns === 'full' || presetAns === 'essential' || presetAns === 'minimal'
+            ? presetAns
+            : existing.preset;
+        let config = applyPreset(preset, existing);
+        const layoutAns = (await rl.question(`Layout [expanded/compact] (${config.lineLayout}): `)).trim();
+        if (layoutAns === 'expanded' || layoutAns === 'compact')
+            config.lineLayout = layoutAns;
+        const langAns = (await rl.question(`Language [en/zh/zh-Hant] (${config.language}): `)).trim();
+        if (langAns)
+            config.language = resolveLanguage(langAns);
+        const askBool = async (label, current) => {
+            const ans = (await rl.question(`${label} [${current ? 'Y/n' : 'y/N'}]: `)).trim().toLowerCase();
+            if (!ans)
+                return current;
+            return ans === 'y' || ans === 'yes';
+        };
+        config.display.showTools = await askBool('Show tools', config.display.showTools);
+        config.display.showAgents = await askBool('Show agents', config.display.showAgents);
+        config.display.showTodos = await askBool('Show todos', config.display.showTodos);
+        config.display.showUsage = await askBool('Show usage limits', config.display.showUsage);
+        config.display.showCost = await askBool('Show estimated cost', config.display.showCost);
+        config.display.showDuration = await askBool('Show session duration', config.display.showDuration);
+        config.display.showSkills = await askBool('Show skills', config.display.showSkills);
+        config.display.showMcp = await askBool('Show MCP servers', config.display.showMcp);
+        config.display.showMemory = await askBool('Show memory', config.display.showMemory);
+        config.display.showPromptCache = await askBool('Show prompt cache', config.display.showPromptCache);
+        config.display.showEnvironment = await askBool('Show environment', config.display.showEnvironment);
+        config.gitStatus.enabled = await askBool('Show git/jj', config.gitStatus.enabled);
+        config.jjStatus.enabled = await askBool('Prefer jj when available', config.jjStatus.enabled);
+        config.nativeStatusLine.enabled = await askBool('Enable native Codex statusline', config.nativeStatusLine.enabled);
+        const preview = await buildFrame({
+            cwd: process.cwd(),
+            config,
+            noGit: false,
+            color: false,
+            width: 100,
+        });
+        process.stdout.write('\nPreview:\n');
+        process.stdout.write(`${preview}\n\n`);
+        const save = await askBool('Save this configuration', true);
+        if (!save)
+            return existing;
+        return config;
+    }
+    finally {
+        rl.close();
+    }
+}
+function applyCliConfigOverrides(config, args) {
+    const next = { ...config, display: { ...config.display }, gitStatus: { ...config.gitStatus }, jjStatus: { ...config.jjStatus }, nativeStatusLine: { ...config.nativeStatusLine } };
+    if (args.layout)
+        next.lineLayout = args.layout;
+    if (args.language)
+        next.language = resolveLanguage(args.language);
+    if (args.nativeStatusline)
+        next.nativeStatusLine.enabled = true;
+    return next;
 }
 export async function runCli(argv, env = process.env) {
     let args;
@@ -111,15 +179,24 @@ export async function runCli(argv, env = process.env) {
     }
     if (args.command === 'setup' || args.command === 'configure') {
         const existing = loadConfig(env);
-        const preset = args.preset ?? existing.preset ?? 'essential';
-        const config = args.preset ? applyPreset(preset, existing) : { ...existing };
-        if (args.layout)
-            config.lineLayout = args.layout;
-        if (args.language) {
-            config.language = resolveLanguage(args.language);
+        let config;
+        if (args.command === 'configure' && (args.interactive || (!args.preset && !args.layout && !args.language && !args.nativeStatusline))) {
+            // default configure without flags opens interactive when TTY
+            if (args.interactive || process.stdin.isTTY) {
+                config = await interactiveConfigure(existing);
+            }
+            else {
+                config = applyCliConfigOverrides(existing, args);
+            }
         }
-        if (args.nativeStatusline) {
-            config.nativeStatusLine.enabled = true;
+        else {
+            const preset = args.preset ?? existing.preset ?? 'essential';
+            config = args.preset ? applyPreset(preset, existing) : { ...existing, display: { ...existing.display } };
+            config = applyCliConfigOverrides(config, args);
+            if (args.command === 'setup' && !args.preset) {
+                config = applyPreset('essential', existing);
+                config = applyCliConfigOverrides(config, args);
+            }
         }
         const configPath = saveConfig(config, env);
         process.stdout.write(`Wrote config: ${configPath}\n`);
@@ -167,7 +244,6 @@ export async function runCli(argv, env = process.env) {
         process.stdout.write(`${frame}\n`);
         return 0;
     }
-    // watch
     await watchHud({
         cwd: args.cwd,
         session: args.session,
@@ -178,7 +254,6 @@ export async function runCli(argv, env = process.env) {
         noGit: args.noGit,
         intervalMs: args.intervalMs,
     });
-    // keep process alive
     await new Promise(() => {
         /* run forever */
     });

@@ -1,127 +1,116 @@
 # codex-hud
 
-Companion multi-line HUD for [Codex CLI](https://github.com/openai/codex), inspired by [claude-hud](https://github.com/jarrodwatts/claude-hud).
+Companion multi-line HUD for [Codex CLI](https://github.com/openai/codex), inspired by / aligned with [claude-hud](https://github.com/jarrodwatts/claude-hud).
 
-Codex does not expose Claude Code’s external multi-line statusline command API. **codex-hud** therefore:
+## Parity note
 
-1. Renders a **companion terminal HUD** by reading local session rollouts under `~/.codex/sessions`
-2. Optionally configures Codex’s **native single-line** `tui.status_line`
+Claude HUD injects multi-line status **inside** Claude Code via statusline API.  
+Codex has no equivalent external multi-line API, so codex-hud provides:
+
+1. **Companion multi-line HUD** (second terminal / tmux) with claude-hud-like lines
+2. **Optional native single-line** `tui.status_line` preset inside Codex TUI
+
+Feature coverage targets claude-hud’s information model (context, usage, tools, agents, todos, cost, cache, memory, skills/MCP, duration, environment), adapted to Codex rollout data.
 
 ## Features
 
-- Model + reasoning effort
-- Project path + git branch / dirty marker
-- Context bar + token usage
-- Recent tool activity
-- Sub-agent activity (`spawn_agent` / `close_agent`)
-- Plan/todo progress from `update_plan`
-- Presets: `full` / `essential` / `minimal`
-- Layouts: `expanded` / `compact`
-- Labels: English / 中文 (`--language zh`)
+| Area | Support |
+|------|---------|
+| Model + effort + provider + version | ✅ |
+| Project path + git dirty/ahead-behind | ✅ |
+| jj (opt-in) | ✅ |
+| Context bar + token breakdown | ✅ |
+| Usage limits (5h / 7d) | ✅ (from rollout `rate_limits`) |
+| Tools activity (Shell/Edit style labels) | ✅ |
+| Agents + elapsed time | ✅ |
+| Todos / plan progress | ✅ |
+| Skills / MCP lines | ✅ |
+| Prompt-cache countdown / hit ratio | ✅ (approx from last assistant + cache tokens) |
+| Estimated cost | ✅ (local token pricing table) |
+| Session duration | ✅ |
+| Memory (RSS) | ✅ |
+| Environment (sandbox/approval) | ✅ |
+| Compaction count | ✅ |
+| Presets full/essential/minimal | ✅ |
+| expanded/compact layouts | ✅ |
+| elementOrder + mergeGroups | ✅ |
+| en / zh-Hans / zh-Hant labels | ✅ |
+| Interactive configure | ✅ |
+| Native Codex statusline setup | ✅ |
 
-## Quick install (local)
+## Install
 
 ```bash
-./scripts/install-local.sh essential
-# optional native statusline:
+./scripts/install-local.sh full
+# or essential:
 ./scripts/install-local.sh essential --native-statusline
 ```
 
-This builds the CLI, registers a local marketplace (`codex-hub`), installs the plugin when possible, and writes config.
-
-Manual equivalent:
+Manual:
 
 ```bash
 npm install && npm run build
 codex plugin marketplace add "$PWD"
 codex plugin add codex-hud@codex-hub
-node dist/src/index.js setup --preset essential
+node dist/src/index.js setup --preset full --native-statusline --language zh
 ```
 
 ## Usage
 
-One-shot frame:
-
 ```bash
-node dist/src/index.js once --cwd "$PWD" --no-color
-```
-
-Live companion:
-
-```bash
+# live companion
 node dist/src/index.js watch --cwd "$PWD"
-```
 
-tmux helper (split current session, or create one):
+# one frame
+node dist/src/index.js once --cwd "$PWD" --no-color
 
-```bash
+# tmux split
 ./scripts/tmux-hud.sh
-# or
-./scripts/tmux-hud.sh /path/to/project
+
+# interactive configure (claude-hud:configure equivalent)
+node dist/src/index.js configure --interactive
 ```
 
-Configure later:
+### Example expanded frame
 
-```bash
-node dist/src/index.js configure --preset full --layout compact --language zh
-node dist/src/index.js configure --native-statusline
+```text
+OpenAI  gpt-5.5 high  codex-hub  main*
+Context █████░░░░░ 45%  90k/200k  in 80k · cache 40k · out 2k │ Usage ████░░░░░░ 25% used (5h) | 7d ████████░░ 85% used
+◐ Edit: src/index.ts | ✓ Shell ×3
+◐ worker: Implement parser tests first (1m 30s)
+▸ Render HUD (1/3)
+MCP browser
+Est. $0.12
+Duration 12m 4s
 ```
 
 ## Configuration
 
 `$CODEX_HOME/plugins/codex-hud/config.json`
 
-```json
-{
-  "preset": "essential",
-  "lineLayout": "expanded",
-  "language": "en",
-  "pathLevels": 1,
-  "refreshMs": 300,
-  "display": {
-    "showGit": true,
-    "showDirty": true,
-    "showTools": true,
-    "showAgents": true,
-    "showTodos": true,
-    "showContextBar": true,
-    "showTokens": true,
-    "showModel": true,
-    "showProject": true
-  }
-}
-```
+Key options mirror claude-hud:
 
-Environment:
-
-| Variable | Effect |
-|----------|--------|
-| `CODEX_HOME` | Codex home directory |
-| `CODEX_HUD_DISABLE=1` | Disable HUD output |
-| `NO_COLOR` | Disable ANSI colors |
+- `preset`, `lineLayout`, `language`, `pathLevels`, `maxWidth`, `forceMaxWidth`
+- `elementOrder`, `mergeGroups`
+- `display.show*` toggles (tools/agents/todos/usage/cost/duration/skills/mcp/memory/promptCache/environment/…)
+- `display.timeFormat`, `sevenDayThreshold`, `usageValue`, `promptCacheTtlSeconds`
+- `gitStatus.*`, `jjStatus.*`
+- `thresholds.*`, `colors.*`
+- `nativeStatusLine.*`
 
 ## How it works
 
 ```
 Codex TUI → ~/.codex/sessions/**/rollout-*.jsonl
                  ↓
-           codex-hud watch
+           codex-hud watch / once
                  ↓
         multi-line companion HUD
-```
-
-## Native statusline preset
-
-```toml
-[tui]
-status_line = ["model-with-reasoning", "context-used", "git-branch", "task-progress", "current-dir"]
-status_line_use_colors = true
 ```
 
 ## Development
 
 ```bash
-npm install
 npm test
 ```
 

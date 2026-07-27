@@ -3,9 +3,12 @@ import { projectLabel } from './format.js';
 export function renderIdentityLine(snapshot, git, config, color) {
     const parts = [];
     const d = config.display;
+    if (d.showProvider && snapshot.provider) {
+        parts.push(paint(snapshot.provider, 'dim', color));
+    }
     if (d.showModel) {
         const model = snapshot.model ?? 'codex';
-        const effort = snapshot.reasoningEffort ? ` ${snapshot.reasoningEffort}` : '';
+        const effort = d.showEffort && snapshot.reasoningEffort ? ` ${snapshot.reasoningEffort}` : '';
         parts.push(paint(`${model}${effort}`, 'brightBlue', color));
     }
     if (d.showProject) {
@@ -13,17 +16,22 @@ export function renderIdentityLine(snapshot, git, config, color) {
         if (project)
             parts.push(paint(project, 'cyan', color));
     }
-    if (d.showGit && git) {
-        let gitText = git.branch;
-        if (d.showDirty && git.dirty)
+    if (config.gitStatus.enabled && git) {
+        let gitText = `${git.vcs === 'jj' ? 'jj:' : ''}${git.branch}`;
+        if (config.gitStatus.showDirty && git.dirty)
             gitText += '*';
-        if (d.showAheadBehind) {
+        if (git.conflicts)
+            gitText += '!';
+        if (config.gitStatus.showAheadBehind) {
             if (git.ahead)
                 gitText += ` ↑${git.ahead}`;
             if (git.behind)
                 gitText += ` ↓${git.behind}`;
         }
         parts.push(paint(gitText, 'magenta', color));
+    }
+    if (d.showVersion && snapshot.cliVersion) {
+        parts.push(paint(`v${snapshot.cliVersion}`, 'dim', color));
     }
     if (parts.length === 0)
         return null;

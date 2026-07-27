@@ -9,7 +9,7 @@ export function renderContextBar(
   contextLabel = 'Context',
 ): string | null {
   const { display, thresholds } = config;
-  if (!display.showContextBar && !display.showTokens) return null;
+  if (!display.showContextBar && !display.showTokens && !display.showTokenBreakdown) return null;
 
   const pct = contextPercent(snapshot.totalTokens, snapshot.contextWindow);
   const parts: string[] = [];
@@ -27,9 +27,17 @@ export function renderContextBar(
   }
 
   if (display.showTokens && (snapshot.totalTokens !== undefined || snapshot.contextWindow !== undefined)) {
-    parts.push(
-      `${formatTokens(snapshot.totalTokens)}/${formatTokens(snapshot.contextWindow)}`,
-    );
+    parts.push(`${formatTokens(snapshot.totalTokens)}/${formatTokens(snapshot.contextWindow)}`);
+  }
+
+  if (display.showTokenBreakdown) {
+    const bits: string[] = [];
+    if (snapshot.inputTokens !== undefined) bits.push(`in ${formatTokens(snapshot.inputTokens)}`);
+    if (snapshot.cachedInputTokens !== undefined) {
+      bits.push(`cache ${formatTokens(snapshot.cachedInputTokens)}`);
+    }
+    if (snapshot.outputTokens !== undefined) bits.push(`out ${formatTokens(snapshot.outputTokens)}`);
+    if (bits.length) parts.push(bits.join(' · '));
   }
 
   if (parts.length === 0) return null;

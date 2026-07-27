@@ -7,37 +7,68 @@ const snapshot = {
     cwd: '/tmp/demo-project',
     model: 'gpt-5.5',
     reasoningEffort: 'high',
+    provider: 'OpenAI',
+    cliVersion: '0.145.0',
     contextWindow: 200000,
     totalTokens: 128000,
+    inputTokens: 100000,
+    cachedInputTokens: 40000,
+    outputTokens: 2000,
+    sessionInputTokens: 100000,
+    sessionOutputTokens: 2000,
+    sessionTotalTokens: 128000,
+    sessionStartedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+    lastAssistantAt: new Date(Date.now() - 30_000).toISOString(),
     tools: [
-        { id: '1', name: 'exec_command', status: 'done', summary: 'git status' },
-        { id: '2', name: 'apply_patch', status: 'running', summary: 'src/index.ts' },
+        { id: '1', name: 'exec_command', displayName: 'Shell', status: 'done', summary: 'git status' },
+        { id: '2', name: 'apply_patch', displayName: 'Edit', status: 'running', summary: 'src/index.ts' },
     ],
     agents: [
-        { id: 'a1', agentType: 'worker', status: 'running', summary: 'Implement parser tests first' },
+        {
+            id: 'a1',
+            agentType: 'worker',
+            status: 'running',
+            summary: 'Implement parser tests first',
+            startedAt: Date.now() - 90_000,
+        },
     ],
     todos: [
         { step: 'Parse rollouts', status: 'completed' },
         { step: 'Render HUD', status: 'in_progress' },
         { step: 'Ship plugin', status: 'pending' },
     ],
+    skills: ['codex-hud-setup'],
+    mcpServers: ['browser'],
+    rateLimits: {
+        primary: { usedPercent: 25, windowMinutes: 300, resetsAt: null },
+        secondary: { usedPercent: 85, windowMinutes: 10080, resetsAt: null },
+    },
+    compactionCount: 1,
+    approvalPolicy: 'on-request',
+    sandboxType: 'workspace-write',
 };
-test('expanded essential render includes context tools and todos', () => {
+test('full expanded render covers claude-hud-like sections', () => {
+    const cfg = defaultConfig('full');
     const out = renderHud({
         snapshot,
-        git: { branch: 'main', dirty: true },
-        config: defaultConfig('essential'),
+        git: { branch: 'main', dirty: true, vcs: 'git' },
+        config: cfg,
         color: false,
-        width: 120,
+        width: 160,
+        memoryMb: 120.5,
+        now: Date.now(),
     });
     assert.match(out, /gpt-5\.5 high/);
     assert.match(out, /demo-project/);
     assert.match(out, /main\*/);
     assert.match(out, /Context/);
-    assert.match(out, /64%/);
-    assert.match(out, /apply_patch/);
+    assert.match(out, /Usage|5h|7d/);
+    assert.match(out, /Edit|Shell/);
     assert.match(out, /worker: Implement parser tests first/);
     assert.match(out, /Render HUD \(1\/3\)/);
+    assert.match(out, /MCP browser|browser/);
+    assert.match(out, /Est\.|\$/);
+    assert.match(out, /Duration|Mem|Cache|Env|compactions/i);
 });
 test('chinese labels render context title', () => {
     const cfg = defaultConfig('essential');
@@ -74,7 +105,7 @@ test('minimal hides tools and todos', () => {
         width: 120,
     });
     assert.match(out, /gpt-5\.5/);
-    assert.doesNotMatch(out, /apply_patch/);
+    assert.doesNotMatch(out, /apply_patch|Edit/);
     assert.doesNotMatch(out, /Render HUD/);
 });
 //# sourceMappingURL=render.test.js.map

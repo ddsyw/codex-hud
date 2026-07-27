@@ -10,6 +10,7 @@ test('default essential preset enables tools and todos', () => {
   assert.equal(cfg.display.showTools, true);
   assert.equal(cfg.display.showTodos, true);
   assert.equal(cfg.display.showGit, true);
+  assert.equal(cfg.display.showUsage, true);
 });
 
 test('minimal preset hides tools and project', () => {
@@ -17,6 +18,16 @@ test('minimal preset hides tools and project', () => {
   assert.equal(cfg.display.showTools, false);
   assert.equal(cfg.display.showProject, false);
   assert.equal(cfg.display.showContextBar, true);
+});
+
+test('full preset enables cost duration skills mcp memory', () => {
+  const cfg = defaultConfig('full');
+  assert.equal(cfg.display.showCost, true);
+  assert.equal(cfg.display.showDuration, true);
+  assert.equal(cfg.display.showSkills, true);
+  assert.equal(cfg.display.showMcp, true);
+  assert.equal(cfg.display.showMemory, true);
+  assert.equal(cfg.display.showPromptCache, true);
 });
 
 test('mergeConfig preserves custom thresholds and display overrides', () => {
@@ -48,4 +59,6 @@ test('mergeConfig accepts chinese language aliases', () => {
   const cfg = mergeConfig({ language: 'zh' });
   assert.equal(cfg.language, 'zh-Hans');
   assert.equal(cfg.display.showAgents, true);
+  const tw = mergeConfig({ language: 'zh-TW' });
+  assert.equal(tw.language, 'zh-Hant');
 });

@@ -1,6 +1,7 @@
-import type { DisplayConfig, HudConfig, NativeStatusLineConfig, PresetName, ThresholdConfig } from './types.js';
+import type { ColorConfig, DisplayConfig, HudConfig, HudElement, PresetName, ThresholdConfig } from './types.js';
+export declare const DEFAULT_ELEMENT_ORDER: HudElement[];
 export declare const DEFAULT_THRESHOLDS: ThresholdConfig;
-export declare const DEFAULT_NATIVE: NativeStatusLineConfig;
+export declare const DEFAULT_COLORS: ColorConfig;
 export declare function displayForPreset(preset: PresetName): DisplayConfig;
 export declare function defaultConfig(preset?: PresetName): HudConfig;
 export declare function mergeConfig(partial: unknown, fallbackPreset?: PresetName): HudConfig;

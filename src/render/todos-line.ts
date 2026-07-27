@@ -4,7 +4,10 @@ import { paint } from './colors.js';
 export function renderTodosLine(
   todos: TodoItem[],
   color: boolean,
-  labels: { planComplete: string; plan: string } = { planComplete: 'Plan complete', plan: 'Plan' },
+  labels: { planComplete: string; plan: string } = {
+    planComplete: 'Plan complete',
+    plan: 'Plan',
+  },
 ): string | null {
   if (!todos.length) return null;
   const done = todos.filter((t) => t.status === 'completed').length;

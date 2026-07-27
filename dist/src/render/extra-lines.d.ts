@@ -1,0 +1,11 @@
+import type { HudConfig, SessionSnapshot } from '../types.js';
+import type { Labels } from '../i18n/labels.js';
+export declare function renderSkillsLine(skills: string[], color: boolean, labels: Labels): string | null;
+export declare function renderMcpLine(servers: string[], color: boolean, labels: Labels): string | null;
+export declare function renderMemoryLine(memoryMb: number | null | undefined, color: boolean, labels: Labels): string | null;
+export declare function renderPromptCacheLine(snapshot: SessionSnapshot, config: HudConfig, color: boolean, labels: Labels, now?: number): string | null;
+export declare function renderEnvironmentLine(snapshot: SessionSnapshot, color: boolean, labels: Labels): string | null;
+export declare function renderSessionTimeLine(snapshot: SessionSnapshot, color: boolean, labels: Labels, now?: number): string | null;
+export declare function renderCostLine(snapshot: SessionSnapshot, color: boolean, labels: Labels): string | null;
+export declare function renderTokensLine(snapshot: SessionSnapshot, color: boolean, labels: Labels): string | null;
+export declare function renderCompactionsLine(snapshot: SessionSnapshot, color: boolean, labels: Labels): string | null;

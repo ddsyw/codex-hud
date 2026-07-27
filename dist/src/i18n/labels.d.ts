@@ -1,15 +1,31 @@
-export type Language = 'en' | 'zh' | 'zh-Hans';
+import type { Language } from '../types.js';
+export type { Language };
 export interface Labels {
     waiting: string;
     context: string;
+    usage: string;
     planComplete: string;
     plan: string;
     tools: string;
+    agents: string;
+    skills: string;
+    mcp: string;
     run: string;
     done: string;
     err: string;
     more: string;
     noFields: string;
+    cost: string;
+    est: string;
+    duration: string;
+    memory: string;
+    cache: string;
+    env: string;
+    tokens: string;
+    resetsIn: string;
+    remaining: string;
+    used: string;
+    compact: string;
 }
 export declare function resolveLanguage(input?: string | null): Language;
 export declare function getLabels(language?: string | null): Labels;

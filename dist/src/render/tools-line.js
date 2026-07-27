@@ -1,8 +1,9 @@
 import { paint } from './colors.js';
-const MAX_SEGMENTS = 5;
+const MAX_SEGMENTS = 6;
 function toolLabel(tool) {
+    const name = tool.displayName ?? tool.name;
     const summary = tool.summary ? `: ${tool.summary}` : '';
-    return `${tool.name}${summary}`;
+    return `${name}${summary}`;
 }
 export function renderToolsLine(tools, color, moreLabel = 'more') {
     if (!tools.length)
@@ -15,7 +16,7 @@ export function renderToolsLine(tools, color, moreLabel = 'more') {
     }
     const counts = new Map();
     for (const tool of finished) {
-        const key = tool.name;
+        const key = tool.displayName ?? tool.name;
         const cur = counts.get(key) ?? { done: 0, error: 0 };
         if (tool.status === 'error')
             cur.error += 1;

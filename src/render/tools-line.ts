@@ -1,19 +1,23 @@
 import type { ToolEntry } from '../types.js';
 import { paint } from './colors.js';
 
-const MAX_SEGMENTS = 5;
+const MAX_SEGMENTS = 6;
 
 function toolLabel(tool: ToolEntry): string {
+  const name = tool.displayName ?? tool.name;
   const summary = tool.summary ? `: ${tool.summary}` : '';
-  return `${tool.name}${summary}`;
+  return `${name}${summary}`;
 }
 
-export function renderToolsLine(tools: ToolEntry[], color: boolean, moreLabel = 'more'): string | null {
+export function renderToolsLine(
+  tools: ToolEntry[],
+  color: boolean,
+  moreLabel = 'more',
+): string | null {
   if (!tools.length) return null;
 
   const running = tools.filter((t) => t.status === 'running');
   const finished = tools.filter((t) => t.status !== 'running');
-
   const segments: string[] = [];
 
   for (const tool of running.slice(-3)) {
@@ -22,7 +26,7 @@ export function renderToolsLine(tools: ToolEntry[], color: boolean, moreLabel = 
 
   const counts = new Map<string, { done: number; error: number }>();
   for (const tool of finished) {
-    const key = tool.name;
+    const key = tool.displayName ?? tool.name;
     const cur = counts.get(key) ?? { done: 0, error: 0 };
     if (tool.status === 'error') cur.error += 1;
     else cur.done += 1;
@@ -49,7 +53,6 @@ export function renderToolsLine(tools: ToolEntry[], color: boolean, moreLabel = 
 
   const overflow = Math.max(0, running.length + collapsed.length - segments.length);
   if (overflow > 0) segments.push(paint(`+${overflow} ${moreLabel}`, 'dim', color));
-
   if (segments.length === 0) return null;
   return segments.join(paint(' | ', 'dim', color));
 }

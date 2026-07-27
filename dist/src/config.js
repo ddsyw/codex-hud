@@ -6,59 +6,108 @@ const DEFAULT_NATIVE_ITEMS = [
     'context-used',
     'git-branch',
     'task-progress',
+    'five-hour-limit',
     'current-dir',
+];
+export const DEFAULT_ELEMENT_ORDER = [
+    'project',
+    'context',
+    'usage',
+    'tokens',
+    'promptCache',
+    'memory',
+    'environment',
+    'tools',
+    'skills',
+    'mcp',
+    'agents',
+    'todos',
+    'sessionTime',
+    'cost',
 ];
 export const DEFAULT_THRESHOLDS = {
     contextWarning: 60,
     contextCritical: 80,
 };
-export const DEFAULT_NATIVE = {
-    enabled: false,
-    items: [...DEFAULT_NATIVE_ITEMS],
+export const DEFAULT_COLORS = {
+    warning: 'yellow',
+    critical: 'red',
+    model: 'brightBlue',
+    project: 'cyan',
+    git: 'magenta',
+    context: 'green',
+    usage: 'cyan',
 };
 export function displayForPreset(preset) {
-    switch (preset) {
-        case 'minimal':
-            return {
-                showGit: false,
-                showDirty: false,
-                showAheadBehind: false,
-                showTools: false,
-                showTodos: false,
-                showTokens: false,
-                showContextBar: true,
-                showModel: true,
-                showProject: false,
-                showAgents: false,
-            };
-        case 'full':
-            return {
-                showGit: true,
-                showDirty: true,
-                showAheadBehind: true,
-                showTools: true,
-                showTodos: true,
-                showTokens: true,
-                showContextBar: true,
-                showModel: true,
-                showProject: true,
-                showAgents: true,
-            };
-        case 'essential':
-        default:
-            return {
-                showGit: true,
-                showDirty: true,
-                showAheadBehind: false,
-                showTools: true,
-                showTodos: true,
-                showTokens: true,
-                showContextBar: true,
-                showModel: true,
-                showProject: true,
-                showAgents: true,
-            };
+    const base = {
+        showGit: true,
+        showDirty: true,
+        showAheadBehind: false,
+        showTools: false,
+        showTodos: false,
+        showTokens: true,
+        showTokenBreakdown: false,
+        showContextBar: true,
+        showModel: true,
+        showProject: true,
+        showAgents: false,
+        showUsage: true,
+        showCost: false,
+        showDuration: false,
+        showSkills: false,
+        showMcp: false,
+        showMemory: false,
+        showPromptCache: false,
+        showEnvironment: false,
+        showProvider: false,
+        showVersion: false,
+        showEffort: true,
+        showResetLabel: true,
+        showCompactions: false,
+        promptCacheTtlSeconds: 300,
+        timeFormat: 'relative',
+        sevenDayThreshold: 80,
+        usageValue: 'used',
+        usageCompact: false,
+    };
+    if (preset === 'minimal') {
+        return {
+            ...base,
+            showGit: false,
+            showProject: false,
+            showUsage: false,
+            showTokens: false,
+            showEffort: false,
+        };
     }
+    if (preset === 'essential') {
+        return {
+            ...base,
+            showTools: true,
+            showTodos: true,
+            showAgents: true,
+            showTokenBreakdown: true,
+        };
+    }
+    // full
+    return {
+        ...base,
+        showAheadBehind: true,
+        showTools: true,
+        showTodos: true,
+        showAgents: true,
+        showTokenBreakdown: true,
+        showCost: true,
+        showDuration: true,
+        showSkills: true,
+        showMcp: true,
+        showMemory: true,
+        showPromptCache: true,
+        showEnvironment: true,
+        showProvider: true,
+        showVersion: true,
+        showCompactions: true,
+    };
 }
 export function defaultConfig(preset = 'essential') {
     return {
@@ -67,8 +116,25 @@ export function defaultConfig(preset = 'essential') {
         pathLevels: 1,
         refreshMs: 300,
         language: 'en',
+        maxWidth: null,
+        forceMaxWidth: false,
+        elementOrder: [...DEFAULT_ELEMENT_ORDER],
+        mergeGroups: [['context', 'usage', 'tokens']],
         display: displayForPreset(preset),
         thresholds: { ...DEFAULT_THRESHOLDS },
+        colors: { ...DEFAULT_COLORS },
+        gitStatus: {
+            enabled: true,
+            showDirty: true,
+            showAheadBehind: preset === 'full',
+            pushWarningThreshold: 0,
+            pushCriticalThreshold: 0,
+        },
+        jjStatus: {
+            enabled: false,
+            showDirty: true,
+            showConflicts: true,
+        },
         nativeStatusLine: {
             enabled: false,
             items: [...DEFAULT_NATIVE_ITEMS],
@@ -97,16 +163,43 @@ function asPathLevels(value) {
         return 3;
     return 1;
 }
+function asTimeFormat(value) {
+    if (value === 'relative' ||
+        value === 'absolute' ||
+        value === 'both' ||
+        value === 'elapsed' ||
+        value === 'elapsedAndAbsolute') {
+        return value;
+    }
+    return 'relative';
+}
 function mergeDisplay(base, override) {
     if (!isObject(override))
         return { ...base };
     const next = { ...base };
     for (const key of Object.keys(base)) {
-        if (typeof override[key] === 'boolean') {
-            next[key] = override[key];
+        const v = override[key];
+        if (typeof base[key] === 'boolean' && typeof v === 'boolean') {
+            next[key] = v;
+        }
+        else if (typeof base[key] === 'number' && typeof v === 'number') {
+            next[key] = v;
+        }
+        else if (key === 'timeFormat' && typeof v === 'string') {
+            next.timeFormat = asTimeFormat(v);
+        }
+        else if (key === 'usageValue' && (v === 'used' || v === 'remaining')) {
+            next.usageValue = v;
         }
     }
     return next;
+}
+function asElementOrder(value, fallback) {
+    if (!Array.isArray(value))
+        return [...fallback];
+    const allowed = new Set(DEFAULT_ELEMENT_ORDER);
+    const out = value.filter((x) => typeof x === 'string' && allowed.has(x));
+    return out.length ? out : [...fallback];
 }
 export function mergeConfig(partial, fallbackPreset = 'essential') {
     const base = defaultConfig(fallbackPreset);
@@ -115,6 +208,10 @@ export function mergeConfig(partial, fallbackPreset = 'essential') {
     const preset = asPreset(partial.preset ?? fallbackPreset);
     const fromPreset = defaultConfig(preset);
     const display = mergeDisplay(fromPreset.display, isObject(partial.display) ? partial.display : undefined);
+    // Keep gitStatus flags in sync with display convenience fields when present.
+    if (typeof display.showGit === 'boolean') {
+        // display.showGit is mirrored via gitStatus.enabled below
+    }
     const thresholds = { ...fromPreset.thresholds };
     if (isObject(partial.thresholds)) {
         if (typeof partial.thresholds.contextWarning === 'number') {
@@ -122,6 +219,13 @@ export function mergeConfig(partial, fallbackPreset = 'essential') {
         }
         if (typeof partial.thresholds.contextCritical === 'number') {
             thresholds.contextCritical = partial.thresholds.contextCritical;
+        }
+    }
+    const colors = { ...fromPreset.colors };
+    if (isObject(partial.colors)) {
+        for (const key of Object.keys(colors)) {
+            if (typeof partial.colors[key] === 'string')
+                colors[key] = partial.colors[key];
         }
     }
     const nativeStatusLine = {
@@ -138,6 +242,37 @@ export function mergeConfig(partial, fallbackPreset = 'essential') {
                 nativeStatusLine.items = items;
         }
     }
+    const gitStatus = { ...fromPreset.gitStatus };
+    if (isObject(partial.gitStatus)) {
+        if (typeof partial.gitStatus.enabled === 'boolean')
+            gitStatus.enabled = partial.gitStatus.enabled;
+        if (typeof partial.gitStatus.showDirty === 'boolean')
+            gitStatus.showDirty = partial.gitStatus.showDirty;
+        if (typeof partial.gitStatus.showAheadBehind === 'boolean') {
+            gitStatus.showAheadBehind = partial.gitStatus.showAheadBehind;
+        }
+        if (typeof partial.gitStatus.pushWarningThreshold === 'number') {
+            gitStatus.pushWarningThreshold = partial.gitStatus.pushWarningThreshold;
+        }
+        if (typeof partial.gitStatus.pushCriticalThreshold === 'number') {
+            gitStatus.pushCriticalThreshold = partial.gitStatus.pushCriticalThreshold;
+        }
+    }
+    else {
+        gitStatus.enabled = display.showGit;
+        gitStatus.showDirty = display.showDirty;
+        gitStatus.showAheadBehind = display.showAheadBehind;
+    }
+    const jjStatus = { ...fromPreset.jjStatus };
+    if (isObject(partial.jjStatus)) {
+        if (typeof partial.jjStatus.enabled === 'boolean')
+            jjStatus.enabled = partial.jjStatus.enabled;
+        if (typeof partial.jjStatus.showDirty === 'boolean')
+            jjStatus.showDirty = partial.jjStatus.showDirty;
+        if (typeof partial.jjStatus.showConflicts === 'boolean') {
+            jjStatus.showConflicts = partial.jjStatus.showConflicts;
+        }
+    }
     return {
         preset,
         lineLayout: asLayout(partial.lineLayout ?? fromPreset.lineLayout),
@@ -146,8 +281,17 @@ export function mergeConfig(partial, fallbackPreset = 'essential') {
             ? partial.refreshMs
             : fromPreset.refreshMs,
         language: resolveLanguage(typeof partial.language === 'string' ? partial.language : fromPreset.language),
+        maxWidth: typeof partial.maxWidth === 'number' ? partial.maxWidth : fromPreset.maxWidth,
+        forceMaxWidth: typeof partial.forceMaxWidth === 'boolean' ? partial.forceMaxWidth : fromPreset.forceMaxWidth,
+        elementOrder: asElementOrder(partial.elementOrder, fromPreset.elementOrder),
+        mergeGroups: Array.isArray(partial.mergeGroups)
+            ? partial.mergeGroups
+            : fromPreset.mergeGroups,
         display,
         thresholds,
+        colors,
+        gitStatus,
+        jjStatus,
         nativeStatusLine,
     };
 }
@@ -183,11 +327,17 @@ export function applyPreset(preset, existing) {
         pathLevels: existing.pathLevels,
         refreshMs: existing.refreshMs,
         language: existing.language,
+        maxWidth: existing.maxWidth,
+        forceMaxWidth: existing.forceMaxWidth,
+        elementOrder: existing.elementOrder?.length ? [...existing.elementOrder] : next.elementOrder,
+        mergeGroups: existing.mergeGroups ? [...existing.mergeGroups.map((g) => [...g])] : next.mergeGroups,
         thresholds: { ...existing.thresholds },
+        colors: { ...existing.colors },
         nativeStatusLine: {
             enabled: existing.nativeStatusLine.enabled,
             items: [...existing.nativeStatusLine.items],
         },
+        jjStatus: { ...existing.jjStatus },
     };
 }
 //# sourceMappingURL=config.js.map

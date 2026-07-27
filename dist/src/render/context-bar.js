@@ -2,7 +2,7 @@ import { paint } from './colors.js';
 import { contextPercent, formatTokens } from './format.js';
 export function renderContextBar(snapshot, config, color, contextLabel = 'Context') {
     const { display, thresholds } = config;
-    if (!display.showContextBar && !display.showTokens)
+    if (!display.showContextBar && !display.showTokens && !display.showTokenBreakdown)
         return null;
     const pct = contextPercent(snapshot.totalTokens, snapshot.contextWindow);
     const parts = [];
@@ -22,6 +22,18 @@ export function renderContextBar(snapshot, config, color, contextLabel = 'Contex
     }
     if (display.showTokens && (snapshot.totalTokens !== undefined || snapshot.contextWindow !== undefined)) {
         parts.push(`${formatTokens(snapshot.totalTokens)}/${formatTokens(snapshot.contextWindow)}`);
+    }
+    if (display.showTokenBreakdown) {
+        const bits = [];
+        if (snapshot.inputTokens !== undefined)
+            bits.push(`in ${formatTokens(snapshot.inputTokens)}`);
+        if (snapshot.cachedInputTokens !== undefined) {
+            bits.push(`cache ${formatTokens(snapshot.cachedInputTokens)}`);
+        }
+        if (snapshot.outputTokens !== undefined)
+            bits.push(`out ${formatTokens(snapshot.outputTokens)}`);
+        if (bits.length)
+            parts.push(bits.join(' · '));
     }
     if (parts.length === 0)
         return null;

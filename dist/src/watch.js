@@ -1,9 +1,17 @@
-import { getGitStatus } from './git.js';
+import { resolveVcsStatus } from './git.js';
 import { loadConfig } from './config.js';
+import { getMemoryUsageMb } from './memory.js';
 import { renderHud } from './render/index.js';
 import { shouldUseColor } from './render/colors.js';
 import { resolveSession } from './session/discover.js';
 import { RolloutTailer, emptySnapshot, parseRolloutFile } from './session/parse-rollout.js';
+function effectiveWidth(config, fallback) {
+    if (config.forceMaxWidth && config.maxWidth)
+        return config.maxWidth;
+    if (fallback > 0)
+        return fallback;
+    return config.maxWidth ?? 100;
+}
 export async function buildFrame(options = {}) {
     const env = options.env ?? process.env;
     const config = options.config ?? loadConfig(env);
@@ -12,7 +20,7 @@ export async function buildFrame(options = {}) {
             env,
             isTTY: Boolean(process.stdout.isTTY),
         });
-    const width = options.width ?? process.stdout.columns ?? 100;
+    const width = effectiveWidth(config, options.width ?? process.stdout.columns ?? 0);
     const discovered = resolveSession({
         cwd: options.cwd,
         session: options.session,
@@ -38,13 +46,23 @@ export async function buildFrame(options = {}) {
         snapshot.cwd = options.cwd;
     }
     const gitCwd = snapshot.cwd ?? options.cwd ?? process.cwd();
-    const git = options.noGit || !config.display.showGit
+    const git = options.noGit || !config.gitStatus.enabled
         ? null
-        : await getGitStatus(gitCwd, {
-            showDirty: config.display.showDirty,
-            showAheadBehind: config.display.showAheadBehind,
+        : await resolveVcsStatus(gitCwd, {
+            gitEnabled: true,
+            jjEnabled: config.jjStatus.enabled,
+            showDirty: config.gitStatus.showDirty,
+            showAheadBehind: config.gitStatus.showAheadBehind,
+            showConflicts: config.jjStatus.showConflicts,
         });
-    return renderHud({ snapshot, git, config, color, width });
+    return renderHud({
+        snapshot,
+        git,
+        config,
+        color,
+        width,
+        memoryMb: config.display.showMemory ? getMemoryUsageMb() : null,
+    });
 }
 export async function watchHud(options = {}) {
     const env = options.env ?? process.env;
@@ -96,15 +114,25 @@ export async function watchHud(options = {}) {
                 env,
                 isTTY: Boolean(process.stdout.isTTY),
             });
-        const width = options.width ?? process.stdout.columns ?? 100;
+        const width = effectiveWidth(config, options.width ?? process.stdout.columns ?? 0);
         const gitCwd = snapshot.cwd ?? options.cwd ?? process.cwd();
-        const git = options.noGit || !config.display.showGit
+        const git = options.noGit || !config.gitStatus.enabled
             ? null
-            : await getGitStatus(gitCwd, {
-                showDirty: config.display.showDirty,
-                showAheadBehind: config.display.showAheadBehind,
+            : await resolveVcsStatus(gitCwd, {
+                gitEnabled: true,
+                jjEnabled: config.jjStatus.enabled,
+                showDirty: config.gitStatus.showDirty,
+                showAheadBehind: config.gitStatus.showAheadBehind,
+                showConflicts: config.jjStatus.showConflicts,
             });
-        const frame = renderHud({ snapshot, git, config, color, width });
+        const frame = renderHud({
+            snapshot,
+            git,
+            config,
+            color,
+            width,
+            memoryMb: config.display.showMemory ? getMemoryUsageMb() : null,
+        });
         if (frame !== lastFrame) {
             process.stdout.write(`\u001b[2J\u001b[H${frame}\n`);
             lastFrame = frame;

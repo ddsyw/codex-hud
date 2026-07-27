@@ -1,14 +1,15 @@
 import { paint } from './colors.js';
-export function renderAgentsLine(agents, color) {
+import { formatDuration } from './time.js';
+export function renderAgentsLine(agents, color, now = Date.now()) {
     if (!agents.length)
         return null;
     const running = agents.filter((a) => a.status === 'running');
     const finished = agents.filter((a) => a.status !== 'running');
     const segments = [];
     for (const agent of running.slice(-3)) {
-        const label = agent.summary
-            ? `${agent.agentType}: ${agent.summary}`
-            : agent.agentType;
+        const elapsed = agent.startedAt ? formatDuration(now - agent.startedAt) : '';
+        const base = agent.summary ? `${agent.agentType}: ${agent.summary}` : agent.agentType;
+        const label = elapsed ? `${base} (${elapsed})` : base;
         segments.push(paint(`◐ ${label}`, 'yellow', color));
     }
     if (finished.length && segments.length < 4) {

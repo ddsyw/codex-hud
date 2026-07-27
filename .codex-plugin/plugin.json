@@ -1,7 +1,7 @@
 {
   "name": "codex-hud",
-  "version": "0.1.0",
-  "description": "Companion multi-line HUD for Codex — context, tools, plan progress, plus optional native statusline preset",
+  "version": "0.2.0",
+  "description": "claude-hud-aligned companion HUD for Codex: context, usage, tools, agents, todos, cost, cache, and more",
   "author": {
     "name": "codex-hub"
   },

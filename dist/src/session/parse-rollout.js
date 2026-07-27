@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-const MAX_TOOL_HISTORY = 40;
+const MAX_TOOL_HISTORY = 50;
 const SUMMARY_MAX = 48;
 function asRecord(value) {
     return typeof value === 'object' && value !== null ? value : null;
@@ -16,6 +16,28 @@ function truncate(text, max = SUMMARY_MAX) {
         return cleaned;
     return `${cleaned.slice(0, Math.max(0, max - 1))}…`;
 }
+const TOOL_DISPLAY = {
+    exec_command: 'Shell',
+    apply_patch: 'Edit',
+    update_plan: 'Plan',
+    spawn_agent: 'Agent',
+    wait_agent: 'WaitAgent',
+    close_agent: 'CloseAgent',
+    send_input: 'Send',
+    view_image: 'Image',
+    write_stdin: 'Stdin',
+    request_user_input: 'Ask',
+};
+export function displayToolName(name) {
+    const bare = name.includes('__') ? name.split('__').slice(1).join('__') : name;
+    if (TOOL_DISPLAY[bare])
+        return TOOL_DISPLAY[bare];
+    if (bare.startsWith('mcp__') || name.includes('mcp__'))
+        return 'MCP';
+    if (bare.includes('skill'))
+        return 'Skill';
+    return bare;
+}
 function summarizeTool(name, argsRaw) {
     let args = null;
     if (typeof argsRaw === 'string') {
@@ -31,23 +53,24 @@ function summarizeTool(name, argsRaw) {
     }
     if (!args)
         return undefined;
-    if (name === 'exec_command' || name === 'shell') {
+    const bare = name.includes('__') ? name.split('__').slice(-1)[0] : name;
+    if (bare === 'exec_command' || bare === 'shell') {
         const cmd = asString(args.cmd) ?? asString(args.command);
         if (cmd)
             return truncate(cmd);
     }
-    if (name === 'apply_patch' || name === 'edit') {
+    if (bare === 'apply_patch' || bare === 'edit') {
         const path = asString(args.path) ?? asString(args.file);
         if (path)
             return truncate(path);
     }
-    if (name === 'update_plan') {
+    if (bare === 'update_plan')
         return 'plan';
+    if (bare === 'spawn_agent') {
+        const t = asString(args.agent_type) ?? asString(args.agentType);
+        return t ? truncate(t) : undefined;
     }
-    if (name.startsWith('multi_agent')) {
-        return truncate(name.replace(/^multi_agent_v1__/, ''));
-    }
-    for (const key of ['path', 'uri', 'target', 'query', 'pattern']) {
+    for (const key of ['path', 'uri', 'target', 'query', 'pattern', 'name']) {
         const v = asString(args[key]);
         if (v)
             return truncate(v);
@@ -97,10 +120,10 @@ function toolNameOf(payload) {
     return name;
 }
 function isSpawnAgent(name) {
-    return name === 'spawn_agent' || name.endsWith('__spawn_agent') || name === 'multi_agent_v1__spawn_agent';
+    return name === 'spawn_agent' || name.endsWith('__spawn_agent');
 }
 function isCloseAgent(name) {
-    return name === 'close_agent' || name.endsWith('__close_agent') || name === 'multi_agent_v1__close_agent';
+    return name === 'close_agent' || name.endsWith('__close_agent');
 }
 function parseAgentArgs(argsRaw) {
     let args = null;
@@ -130,11 +153,48 @@ function extractAgentIdFromOutput(output) {
         output.match(/\bid\b["'\s:]+([a-zA-Z0-9_-]{6,})/i);
     return m?.[1];
 }
+function parseRateWindow(raw) {
+    const rec = asRecord(raw);
+    if (!rec)
+        return null;
+    return {
+        usedPercent: asNumber(rec.used_percent),
+        windowMinutes: asNumber(rec.window_minutes),
+        resetsAt: asNumber(rec.resets_at) ?? (rec.resets_at === null ? null : undefined),
+    };
+}
+function parseRateLimits(raw) {
+    const rec = asRecord(raw);
+    if (!rec)
+        return null;
+    return {
+        limitId: asString(rec.limit_id) ?? null,
+        primary: parseRateWindow(rec.primary),
+        secondary: parseRateWindow(rec.secondary),
+        planType: asString(rec.plan_type) ?? null,
+    };
+}
+function trackSkillOrMcp(snapshot, name) {
+    // mcp__server__tool or mcp.server.tool style
+    const mcp = name.match(/^mcp__([^_]+)__/i) || name.match(/^mcp\.([^.]+)\./i);
+    if (mcp?.[1]) {
+        if (!snapshot.mcpServers.includes(mcp[1]))
+            snapshot.mcpServers.push(mcp[1]);
+        return;
+    }
+    if (name.includes('skill') || name.startsWith('skills.') || name.includes('__skill')) {
+        const skill = name.replace(/^.*skill[_./-]?/i, '') || name;
+        if (skill && !snapshot.skills.includes(skill))
+            snapshot.skills.push(truncate(skill, 32));
+    }
+}
 export function emptySnapshot(partial = {}) {
     return {
         tools: [],
         agents: [],
         todos: [],
+        skills: [],
+        mcpServers: [],
         ...partial,
     };
 }
@@ -154,6 +214,8 @@ export function applyRolloutLine(snapshot, line) {
         tools: [...snapshot.tools],
         agents: [...(snapshot.agents ?? [])],
         todos: [...snapshot.todos],
+        skills: [...(snapshot.skills ?? [])],
+        mcpServers: [...(snapshot.mcpServers ?? [])],
     };
     const ts = asString(event.timestamp);
     if (ts)
@@ -164,6 +226,8 @@ export function applyRolloutLine(snapshot, line) {
         next.sessionId = asString(payload.session_id) ?? asString(payload.id) ?? next.sessionId;
         next.cwd = asString(payload.cwd) ?? next.cwd;
         next.cliVersion = asString(payload.cli_version) ?? next.cliVersion;
+        next.provider = asString(payload.model_provider) ?? next.provider;
+        next.sessionStartedAt = asString(payload.timestamp) ?? ts ?? next.sessionStartedAt;
         return next;
     }
     if (type === 'turn_context') {
@@ -174,6 +238,10 @@ export function applyRolloutLine(snapshot, line) {
                 asString(payload.model_reasoning_effort) ??
                 asString(payload.reasoning_effort) ??
                 next.reasoningEffort;
+        next.approvalPolicy = asString(payload.approval_policy) ?? next.approvalPolicy;
+        const sandbox = asRecord(payload.sandbox_policy);
+        if (sandbox)
+            next.sandboxType = asString(sandbox.type) ?? next.sandboxType;
         return next;
     }
     if (type === 'event_msg') {
@@ -181,46 +249,73 @@ export function applyRolloutLine(snapshot, line) {
         if (eventType === 'token_count') {
             const info = asRecord(payload.info);
             if (info) {
-                // Prefer last_token_usage for context bar fill; cumulative totals can exceed the window.
                 const last = asRecord(info.last_token_usage);
                 const total = asRecord(info.total_token_usage);
-                const primary = last ?? total;
-                if (primary) {
-                    next.totalTokens = asNumber(primary.total_tokens) ?? next.totalTokens;
-                    next.inputTokens = asNumber(primary.input_tokens) ?? next.inputTokens;
-                    next.outputTokens = asNumber(primary.output_tokens) ?? next.outputTokens;
-                    next.cachedInputTokens =
-                        asNumber(primary.cached_input_tokens) ?? next.cachedInputTokens;
+                if (last) {
+                    next.totalTokens = asNumber(last.total_tokens) ?? next.totalTokens;
+                    next.inputTokens = asNumber(last.input_tokens) ?? next.inputTokens;
+                    next.outputTokens = asNumber(last.output_tokens) ?? next.outputTokens;
+                    next.cachedInputTokens = asNumber(last.cached_input_tokens) ?? next.cachedInputTokens;
+                    next.reasoningTokens = asNumber(last.reasoning_output_tokens) ?? next.reasoningTokens;
                 }
-                next.contextWindow =
-                    asNumber(info.model_context_window) ?? next.contextWindow;
+                if (total) {
+                    next.sessionInputTokens = asNumber(total.input_tokens) ?? next.sessionInputTokens;
+                    next.sessionOutputTokens = asNumber(total.output_tokens) ?? next.sessionOutputTokens;
+                    next.sessionTotalTokens = asNumber(total.total_tokens) ?? next.sessionTotalTokens;
+                    if (!last) {
+                        next.totalTokens = asNumber(total.total_tokens) ?? next.totalTokens;
+                        next.inputTokens = asNumber(total.input_tokens) ?? next.inputTokens;
+                        next.outputTokens = asNumber(total.output_tokens) ?? next.outputTokens;
+                        next.cachedInputTokens = asNumber(total.cached_input_tokens) ?? next.cachedInputTokens;
+                    }
+                }
+                next.contextWindow = asNumber(info.model_context_window) ?? next.contextWindow;
             }
-            // token_count sometimes carries context window at task_started sibling events
-            if (payload.rate_limits && asRecord(payload.rate_limits)) {
-                const rl = asRecord(payload.rate_limits);
-                next.rateLimits = {
-                    limitId: asString(rl.limit_id) ?? null,
-                    primary: rl.primary ?? null,
-                    secondary: rl.secondary ?? null,
-                };
-            }
+            if (payload.rate_limits)
+                next.rateLimits = parseRateLimits(payload.rate_limits);
             return next;
         }
         if (eventType === 'task_started') {
             next.contextWindow = asNumber(payload.model_context_window) ?? next.contextWindow;
             return next;
         }
+        if (eventType === 'agent_message' || eventType === 'agent_reasoning') {
+            if (ts)
+                next.lastAssistantAt = ts;
+            return next;
+        }
+        if (eventType === 'context_compacted') {
+            next.compactionCount = (next.compactionCount ?? 0) + 1;
+            return next;
+        }
+        if (eventType === 'mcp_tool_call_end') {
+            const server = asString(payload.server) ?? asString(payload.server_name);
+            if (server && !next.mcpServers.includes(server))
+                next.mcpServers.push(server);
+            return next;
+        }
+        return next;
+    }
+    if (type === 'compacted' || type === 'context_compacted') {
+        next.compactionCount = (next.compactionCount ?? 0) + 1;
         return next;
     }
     if (type === 'response_item') {
         const itemType = asString(payload.type);
-        if (itemType === 'function_call') {
+        if (itemType === 'message') {
+            const role = asString(payload.role);
+            if (role === 'assistant' && ts)
+                next.lastAssistantAt = ts;
+            return next;
+        }
+        if (itemType === 'function_call' || itemType === 'custom_tool_call') {
             const name = toolNameOf(payload);
             const callId = asString(payload.call_id) ?? asString(payload.id) ?? `tool-${next.tools.length + 1}`;
-            const summary = summarizeTool(name, payload.arguments);
+            const summary = summarizeTool(name, payload.arguments ?? payload.input);
             const entry = {
                 id: callId,
                 name,
+                displayName: displayToolName(name),
                 status: 'running',
                 summary,
                 startedAt: ts ? Date.parse(ts) : Date.now(),
@@ -230,6 +325,7 @@ export function applyRolloutLine(snapshot, line) {
                 next.tools[existingIdx] = entry;
             else
                 next.tools.push(entry);
+            trackSkillOrMcp(next, name);
             if (name === 'update_plan' || name.endsWith('__update_plan')) {
                 const todos = parseTodosFromUpdatePlan(payload.arguments);
                 if (todos)
@@ -249,9 +345,8 @@ export function applyRolloutLine(snapshot, line) {
                     next.agents[aidx] = agent;
                 else
                     next.agents.push(agent);
-                if (next.agents.length > MAX_TOOL_HISTORY) {
+                if (next.agents.length > MAX_TOOL_HISTORY)
                     next.agents = next.agents.slice(-MAX_TOOL_HISTORY);
-                }
             }
             if (isCloseAgent(name)) {
                 const parsed = parseAgentArgs(payload.arguments);
@@ -266,12 +361,11 @@ export function applyRolloutLine(snapshot, line) {
                     }
                 }
             }
-            if (next.tools.length > MAX_TOOL_HISTORY) {
+            if (next.tools.length > MAX_TOOL_HISTORY)
                 next.tools = next.tools.slice(-MAX_TOOL_HISTORY);
-            }
             return next;
         }
-        if (itemType === 'function_call_output') {
+        if (itemType === 'function_call_output' || itemType === 'custom_tool_call_output') {
             const callId = asString(payload.call_id);
             if (!callId)
                 return next;
@@ -283,7 +377,6 @@ export function applyRolloutLine(snapshot, line) {
                     status,
                     endedAt: ts ? Date.parse(ts) : Date.now(),
                 };
-                // If this was a spawn_agent call, try to re-key agent id from output.
                 const tool = next.tools[idx];
                 if (tool && isSpawnAgent(tool.name)) {
                     const agentId = extractAgentIdFromOutput(payload.output) ?? callId;
@@ -313,7 +406,6 @@ export function parseRolloutFile(filePath) {
     const content = fs.readFileSync(filePath, 'utf8');
     return parseRolloutContent(content, { rolloutPath: filePath });
 }
-/** Incremental parser that only consumes newly appended bytes. */
 export class RolloutTailer {
     filePath;
     offset = 0;
@@ -341,7 +433,6 @@ export class RolloutTailer {
     refresh() {
         const stat = fs.statSync(this.filePath);
         if (stat.size < this.offset) {
-            // truncated / rotated
             this.offset = 0;
             this.pending = '';
             this.snapshot = emptySnapshot({ rolloutPath: this.filePath });
