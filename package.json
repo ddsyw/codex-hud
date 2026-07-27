@@ -1,0 +1,36 @@
+{
+  "name": "codex-hud",
+  "version": "0.1.0",
+  "description": "Real-time companion statusline HUD for Codex CLI",
+  "type": "module",
+  "bin": {
+    "codex-hud": "./dist/src/index.js"
+  },
+  "main": "dist/src/index.js",
+  "files": [
+    "dist/",
+    "src/",
+    "skills/",
+    ".codex-plugin/"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "test:once": "npm run build && node dist/src/index.js once --no-color"
+  },
+  "keywords": [
+    "codex",
+    "statusline",
+    "hud",
+    "cli"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "typescript": "^5.8.3"
+  }
+}

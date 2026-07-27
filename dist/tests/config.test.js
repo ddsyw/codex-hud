@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { applyPreset, defaultConfig, loadConfig, mergeConfig, saveConfig } from '../src/config.js';
+test('default essential preset enables tools and todos', () => {
+    const cfg = defaultConfig('essential');
+    assert.equal(cfg.display.showTools, true);
+    assert.equal(cfg.display.showTodos, true);
+    assert.equal(cfg.display.showGit, true);
+});
+test('minimal preset hides tools and project', () => {
+    const cfg = defaultConfig('minimal');
+    assert.equal(cfg.display.showTools, false);
+    assert.equal(cfg.display.showProject, false);
+    assert.equal(cfg.display.showContextBar, true);
+});
+test('mergeConfig preserves custom thresholds and display overrides', () => {
+    const cfg = mergeConfig({
+        preset: 'essential',
+        thresholds: { contextWarning: 50, contextCritical: 90 },
+        display: { showGit: false },
+    });
+    assert.equal(cfg.thresholds.contextWarning, 50);
+    assert.equal(cfg.thresholds.contextCritical, 90);
+    assert.equal(cfg.display.showGit, false);
+    assert.equal(cfg.display.showTools, true);
+});
+test('saveConfig and loadConfig roundtrip under CODEX_HOME', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-hud-cfg-'));
+    const env = { ...process.env, CODEX_HOME: home };
+    const cfg = applyPreset('full');
+    cfg.lineLayout = 'compact';
+    const saved = saveConfig(cfg, env);
+    assert.ok(fs.existsSync(saved));
+    const loaded = loadConfig(env);
+    assert.equal(loaded.preset, 'full');
+    assert.equal(loaded.lineLayout, 'compact');
+    assert.equal(loaded.display.showAheadBehind, true);
+});
+//# sourceMappingURL=config.test.js.map

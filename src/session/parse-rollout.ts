@@ -1,0 +1,289 @@
+import * as fs from 'node:fs';
+import type { SessionSnapshot, TodoItem, ToolEntry, ToolStatus } from '../types.js';
+
+const MAX_TOOL_HISTORY = 40;
+const SUMMARY_MAX = 48;
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+function asNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function truncate(text: string, max = SUMMARY_MAX): string {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= max) return cleaned;
+  return `${cleaned.slice(0, Math.max(0, max - 1))}…`;
+}
+
+function summarizeTool(name: string, argsRaw: unknown): string | undefined {
+  let args: Record<string, unknown> | null = null;
+  if (typeof argsRaw === 'string') {
+    try {
+      args = asRecord(JSON.parse(argsRaw));
+    } catch {
+      return truncate(argsRaw);
+    }
+  } else {
+    args = asRecord(argsRaw);
+  }
+  if (!args) return undefined;
+
+  if (name === 'exec_command' || name === 'shell') {
+    const cmd = asString(args.cmd) ?? asString(args.command);
+    if (cmd) return truncate(cmd);
+  }
+  if (name === 'apply_patch' || name === 'edit') {
+    const path = asString(args.path) ?? asString(args.file);
+    if (path) return truncate(path);
+  }
+  if (name === 'update_plan') {
+    return 'plan';
+  }
+  if (name.startsWith('multi_agent')) {
+    return truncate(name.replace(/^multi_agent_v1__/, ''));
+  }
+  for (const key of ['path', 'uri', 'target', 'query', 'pattern']) {
+    const v = asString(args[key]);
+    if (v) return truncate(v);
+  }
+  return undefined;
+}
+
+function parseTodosFromUpdatePlan(argsRaw: unknown): TodoItem[] | null {
+  let args: Record<string, unknown> | null = null;
+  if (typeof argsRaw === 'string') {
+    try {
+      args = asRecord(JSON.parse(argsRaw));
+    } catch {
+      return null;
+    }
+  } else {
+    args = asRecord(argsRaw);
+  }
+  if (!args || !Array.isArray(args.plan)) return null;
+  const todos: TodoItem[] = [];
+  for (const item of args.plan) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const step = asString(rec.step);
+    const status = asString(rec.status);
+    if (!step) continue;
+    if (status !== 'pending' && status !== 'in_progress' && status !== 'completed') continue;
+    todos.push({ step, status });
+  }
+  return todos.length > 0 ? todos : null;
+}
+
+function outputLooksError(output: unknown): boolean {
+  if (typeof output !== 'string') return false;
+  return /exit(?:ed)? with code (?!0)\d+/i.test(output) || /\bError\b/.test(output.slice(0, 200));
+}
+
+export function emptySnapshot(partial: Partial<SessionSnapshot> = {}): SessionSnapshot {
+  return {
+    tools: [],
+    todos: [],
+    ...partial,
+  };
+}
+
+export function applyRolloutLine(snapshot: SessionSnapshot, line: string): SessionSnapshot {
+  const trimmed = line.trim();
+  if (!trimmed) return snapshot;
+
+  let event: Record<string, unknown>;
+  try {
+    event = JSON.parse(trimmed) as Record<string, unknown>;
+  } catch {
+    return snapshot;
+  }
+
+  const next: SessionSnapshot = {
+    ...snapshot,
+    tools: [...snapshot.tools],
+    todos: [...snapshot.todos],
+  };
+
+  const ts = asString(event.timestamp);
+  if (ts) next.lastEventAt = ts;
+
+  const type = asString(event.type);
+  const payload = asRecord(event.payload) ?? {};
+
+  if (type === 'session_meta') {
+    next.sessionId = asString(payload.session_id) ?? asString(payload.id) ?? next.sessionId;
+    next.cwd = asString(payload.cwd) ?? next.cwd;
+    next.cliVersion = asString(payload.cli_version) ?? next.cliVersion;
+    return next;
+  }
+
+  if (type === 'turn_context') {
+    next.cwd = asString(payload.cwd) ?? next.cwd;
+    next.model = asString(payload.model) ?? next.model;
+    next.reasoningEffort =
+      asString(payload.effort) ??
+      asString(payload.model_reasoning_effort) ??
+      asString(payload.reasoning_effort) ??
+      next.reasoningEffort;
+    return next;
+  }
+
+  if (type === 'event_msg') {
+    const eventType = asString(payload.type);
+    if (eventType === 'token_count') {
+      const info = asRecord(payload.info);
+      if (info) {
+        // Prefer last_token_usage for context bar fill; cumulative totals can exceed the window.
+        const last = asRecord(info.last_token_usage);
+        const total = asRecord(info.total_token_usage);
+        const primary = last ?? total;
+        if (primary) {
+          next.totalTokens = asNumber(primary.total_tokens) ?? next.totalTokens;
+          next.inputTokens = asNumber(primary.input_tokens) ?? next.inputTokens;
+          next.outputTokens = asNumber(primary.output_tokens) ?? next.outputTokens;
+          next.cachedInputTokens =
+            asNumber(primary.cached_input_tokens) ?? next.cachedInputTokens;
+        }
+        next.contextWindow =
+          asNumber(info.model_context_window) ?? next.contextWindow;
+      }
+      // token_count sometimes carries context window at task_started sibling events
+      if (payload.rate_limits && asRecord(payload.rate_limits)) {
+        const rl = asRecord(payload.rate_limits)!;
+        next.rateLimits = {
+          limitId: asString(rl.limit_id) ?? null,
+          primary: rl.primary ?? null,
+          secondary: rl.secondary ?? null,
+        };
+      }
+      return next;
+    }
+    if (eventType === 'task_started') {
+      next.contextWindow = asNumber(payload.model_context_window) ?? next.contextWindow;
+      return next;
+    }
+    return next;
+  }
+
+  if (type === 'response_item') {
+    const itemType = asString(payload.type);
+    if (itemType === 'function_call') {
+      const name = asString(payload.name) ?? 'tool';
+      const callId =
+        asString(payload.call_id) ?? asString(payload.id) ?? `tool-${next.tools.length + 1}`;
+      const summary = summarizeTool(name, payload.arguments);
+      const entry: ToolEntry = {
+        id: callId,
+        name,
+        status: 'running',
+        summary,
+        startedAt: ts ? Date.parse(ts) : Date.now(),
+      };
+
+      const existingIdx = next.tools.findIndex((t) => t.id === callId);
+      if (existingIdx >= 0) next.tools[existingIdx] = entry;
+      else next.tools.push(entry);
+
+      if (name === 'update_plan') {
+        const todos = parseTodosFromUpdatePlan(payload.arguments);
+        if (todos) next.todos = todos;
+      }
+
+      if (next.tools.length > MAX_TOOL_HISTORY) {
+        next.tools = next.tools.slice(-MAX_TOOL_HISTORY);
+      }
+      return next;
+    }
+
+    if (itemType === 'function_call_output') {
+      const callId = asString(payload.call_id);
+      if (!callId) return next;
+      const idx = next.tools.findIndex((t) => t.id === callId);
+      if (idx < 0) return next;
+      const status: ToolStatus = outputLooksError(payload.output) ? 'error' : 'done';
+      next.tools[idx] = {
+        ...next.tools[idx],
+        status,
+        endedAt: ts ? Date.parse(ts) : Date.now(),
+      };
+      return next;
+    }
+  }
+
+  return next;
+}
+
+export function parseRolloutContent(content: string, base: Partial<SessionSnapshot> = {}): SessionSnapshot {
+  let snapshot = emptySnapshot(base);
+  for (const line of content.split(/\r?\n/)) {
+    snapshot = applyRolloutLine(snapshot, line);
+  }
+  return snapshot;
+}
+
+export function parseRolloutFile(filePath: string): SessionSnapshot {
+  const content = fs.readFileSync(filePath, 'utf8');
+  return parseRolloutContent(content, { rolloutPath: filePath });
+}
+
+/** Incremental parser that only consumes newly appended bytes. */
+export class RolloutTailer {
+  private offset = 0;
+  private pending = '';
+  snapshot: SessionSnapshot;
+
+  constructor(public readonly filePath: string, initial?: SessionSnapshot) {
+    this.snapshot = initial ?? emptySnapshot({ rolloutPath: filePath });
+  }
+
+  markFullyRead(): void {
+    try {
+      this.offset = fs.statSync(this.filePath).size;
+      this.pending = '';
+    } catch {
+      this.offset = 0;
+      this.pending = '';
+    }
+  }
+
+  loadFull(): SessionSnapshot {
+    this.snapshot = parseRolloutFile(this.filePath);
+    this.markFullyRead();
+    return this.snapshot;
+  }
+
+    refresh(): SessionSnapshot {
+    const stat = fs.statSync(this.filePath);
+    if (stat.size < this.offset) {
+      // truncated / rotated
+      this.offset = 0;
+      this.pending = '';
+      this.snapshot = emptySnapshot({ rolloutPath: this.filePath });
+    }
+    if (stat.size === this.offset) return this.snapshot;
+
+    const fd = fs.openSync(this.filePath, 'r');
+    try {
+      const length = stat.size - this.offset;
+      const buf = Buffer.alloc(length);
+      fs.readSync(fd, buf, 0, length, this.offset);
+      this.offset = stat.size;
+      this.pending += buf.toString('utf8');
+      const parts = this.pending.split(/\r?\n/);
+      this.pending = parts.pop() ?? '';
+      for (const line of parts) {
+        this.snapshot = applyRolloutLine(this.snapshot, line);
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+    return this.snapshot;
+  }
+}

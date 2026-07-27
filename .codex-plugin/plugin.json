@@ -1,0 +1,36 @@
+{
+  "name": "codex-hud",
+  "version": "0.1.0",
+  "description": "Companion multi-line HUD for Codex — context, tools, plan progress, plus optional native statusline preset",
+  "author": {
+    "name": "codex-hub"
+  },
+  "homepage": "https://github.com/sunyawei/codex-hub",
+  "repository": "https://github.com/sunyawei/codex-hub",
+  "license": "MIT",
+  "keywords": [
+    "hud",
+    "statusline",
+    "codex",
+    "context",
+    "tools",
+    "todos"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex HUD",
+    "shortDescription": "Live companion HUD for Codex sessions",
+    "longDescription": "Watch the active Codex session rollout and render a multi-line HUD with model, project, git, context usage, tool activity, and plan progress. Optionally configure the native TUI statusline preset.",
+    "developerName": "codex-hub",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Interactive"
+    ],
+    "defaultPrompt": [
+      "Set up codex-hud for this machine",
+      "Configure codex-hud preset and layout"
+    ],
+    "brandColor": "#10B981"
+  }
+}
