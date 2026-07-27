@@ -23,7 +23,6 @@ export const DEFAULT_ELEMENT_ORDER = [
     'cost',
     'environment',
     'memory',
-    'tokens',
 ];
 export const DEFAULT_THRESHOLDS = {
     contextWarning: 60,

@@ -37,7 +37,6 @@ export const DEFAULT_ELEMENT_ORDER: HudElement[] = [
   'cost',
   'environment',
   'memory',
-  'tokens',
 ];
 
 export const DEFAULT_THRESHOLDS: ThresholdConfig = {
