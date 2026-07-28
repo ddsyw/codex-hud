@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./scripts/float-session-hook.sh",
+            "command": "\"${PLUGIN_ROOT}/scripts/float-session-hook.sh\"",
             "timeout": 20
           }
         ]
@@ -16,8 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./scripts/float-session-hook.sh",
-            "timeout": 10
+            "command": "\"${PLUGIN_ROOT}/scripts/float-session-hook.sh\"",
+            "timeout": 3
           }
         ]
       }

@@ -81,6 +81,17 @@ export function parseArgs(argv) {
             case '-f':
                 out.foreground = true;
                 break;
+            case '--owner-pid':
+                out.ownerPid = Number(args.shift());
+                break;
+            case '--owner-app-pid':
+                out.ownerAppPid = Number(args.shift());
+                break;
+            case '--follow-focus': {
+                const v = (args.shift() || '1').toLowerCase();
+                out.followFocus = !(v === '0' || v === 'false' || v === 'no');
+                break;
+            }
             case '--stop':
                 out.stop = true;
                 break;
@@ -152,6 +163,8 @@ async function interactiveConfigure(existing) {
         config.gitStatus.enabled = await askBool('Show git/jj', config.gitStatus.enabled);
         config.jjStatus.enabled = await askBool('Prefer jj when available', config.jjStatus.enabled);
         config.nativeStatusLine.enabled = await askBool('Enable native Codex statusline', config.nativeStatusLine.enabled);
+        config.float.autoFollow = await askBool('Auto-open float with each Codex session', config.float.autoFollow !== false);
+        config.float.followFocus = await askBool('Hide float when switching away from Codex (macOS)', config.float.followFocus !== false);
         const preview = await buildFrame({
             cwd: process.cwd(),
             config,
@@ -288,6 +301,9 @@ export async function runCli(argv, env = process.env) {
             noGit: args.noGit,
             worker: args.worker,
             foreground: args.foreground,
+            ownerPid: args.ownerPid,
+            ownerAppPid: args.ownerAppPid,
+            followFocus: args.followFocus,
         });
         return 0;
     }

@@ -129,6 +129,11 @@ export interface NativeStatusLineConfig {
 export interface FloatConfig {
     /** Open/close glass float 1:1 with each Codex session via hooks. */
     autoFollow: boolean;
+    /**
+     * When true (default), hide the float while the bound Codex terminal/app
+     * is not frontmost, and show it again on focus. macOS glass float only.
+     */
+    followFocus: boolean;
 }
 export interface GitStatusConfig {
     enabled: boolean;

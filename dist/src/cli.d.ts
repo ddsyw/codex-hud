@@ -16,6 +16,9 @@ export interface CliArgs {
     worker?: boolean;
     foreground?: boolean;
     stop?: boolean;
+    ownerPid?: number;
+    ownerAppPid?: number;
+    followFocus?: boolean;
 }
 export declare function parseArgs(argv: string[]): CliArgs;
 export declare function helpText(): string;

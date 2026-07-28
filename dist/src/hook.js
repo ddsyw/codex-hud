@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import { loadConfig } from './config.js';
-import { floatHud, stopFloatHud } from './float.js';
+import { floatHud, resolveOwnerBinding, stopFloatHud } from './float.js';
 import { isHudDisabled } from './watch.js';
 function readHookPayload() {
     try {
@@ -38,11 +38,16 @@ export async function handleCodexHook(raw, env = process.env) {
     if (event.hook_event_name === 'SessionStart') {
         if (!sessionId)
             return 0;
+        // Capture owner before detaching worker (ppid chain is lost after unref).
+        const binding = resolveOwnerBinding(process.ppid, env);
         await floatHud({
             cwd,
             session: sessionId,
             env,
             config,
+            ownerPid: binding.ownerPid,
+            ownerAppPid: binding.ownerAppPid,
+            followFocus: config.float?.followFocus !== false,
         });
         return 0;
     }

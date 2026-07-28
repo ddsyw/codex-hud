@@ -83,14 +83,41 @@ Controlled by `$CODEX_HOME/plugins/codex-hud/config.json`:
 
 ```json
 {
-  "float": { "autoFollow": true }
+  "float": { "autoFollow": true, "followFocus": true }
 }
 ```
+
+`float.autoFollow`:
 
 - `true` (default): plugin hooks open/close the glass float per session
 - `false`: hooks no-op; start manually with `float`
 
+`float.followFocus` (default `true`, macOS):
+
+- `true`: hide float when the bound Codex terminal/app is not frontmost; show again on focus
+- `false`: keep float always visible on top
+
+When several Codex sessions share one host (Orca / Terminal), only the **active** session’s float is shown (newest SessionStart or latest activity wins).
+
 Hooks live in the plugin (`hooks/hooks.json` → `scripts/float-session-hook.sh`).
+
+
+## Review hooks (important)
+
+Codex may show **Review hooks** on first run after install/upgrade. This is Codex security, not a float bug.
+
+1. Select **Trust all and continue**
+2. Do **not** select *Continue without trusting* (float auto-follow will not run)
+3. Prompt returns only when hooks change, or when a **git** marketplace reinstalls/upgrades the plugin
+
+For local development, use `./scripts/install-local.sh` so the marketplace points at this checkout (local path), which avoids repeated git rematerialize → re-review cycles.
+
+Trust is stored in `~/.codex/config.toml` under:
+
+`[hooks.state."codex-hud@codex-hud:hooks/hooks.json:session_start:0:0"]`  
+`[hooks.state."codex-hud@codex-hud:hooks/hooks.json:session_end:0:0"]`
+
+Both should include `trusted_hash` and `enabled = true` after a successful trust.
 
 ## Notes
 - Data source: `$CODEX_HOME/sessions`

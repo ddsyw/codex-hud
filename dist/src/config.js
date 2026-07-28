@@ -153,6 +153,7 @@ export function defaultConfig(preset = 'full') {
         },
         float: {
             autoFollow: true,
+            followFocus: true,
         },
     };
 }
@@ -259,9 +260,13 @@ export function mergeConfig(partial, fallbackPreset = 'full') {
     }
     const float = {
         autoFollow: fromPreset.float.autoFollow,
+        followFocus: fromPreset.float.followFocus,
     };
-    if (isObject(partial.float) && typeof partial.float.autoFollow === 'boolean') {
-        float.autoFollow = partial.float.autoFollow;
+    if (isObject(partial.float)) {
+        if (typeof partial.float.autoFollow === 'boolean')
+            float.autoFollow = partial.float.autoFollow;
+        if (typeof partial.float.followFocus === 'boolean')
+            float.followFocus = partial.float.followFocus;
     }
     const gitStatus = { ...fromPreset.gitStatus };
     if (isObject(partial.gitStatus)) {
@@ -361,6 +366,7 @@ export function applyPreset(preset, existing) {
         },
         float: {
             autoFollow: existing.float?.autoFollow ?? true,
+            followFocus: existing.float?.followFocus ?? true,
         },
         jjStatus: { ...existing.jjStatus },
     };

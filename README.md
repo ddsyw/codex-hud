@@ -62,6 +62,7 @@ Formatting mirrors claude-hud:
 | Interactive configure | ✅ |
 | Glass float (1:1 session pair, × close) | ✅ |
 | SessionStart / SessionEnd auto-follow | ✅ |
+| Focus follow (hide when Codex unfocused, macOS) | ✅ |
 | Native Codex statusline setup | ✅ |
 
 ## Install
@@ -136,16 +137,22 @@ Codex has no multi-line footer API. Use a **detached glass floating window** tha
 
 | Event | Float |
 |-------|--------|
-| Codex `SessionStart` | Opens a window bound to that `session_id` |
-| Codex `SessionEnd` | Closes only that session’s window |
+| Codex `SessionStart` | Opens a window bound to that `session_id` + terminal |
+| Codex terminal tab/window focused | Float visible for **that** session (default **top-right**, draggable) |
+| Switch to another app, or an iTerm/Terminal tab without Codex | Float **hides** (`float.followFocus`, TTY/title match) |
+| Switch to another Codex tab/window | Shows **that session's** float |
+| Switch back to Codex terminal | Float **reappears** |
+| Switch to another Codex window/project | Shows **that** session’s float (not the old one) |
+| Codex process / `SessionEnd` | Float closes |
 | Click **×** / Esc / ⌘W | Closes this window |
 | Second Codex session | Second window (slight offset) |
 
 Hooks ship with the plugin (`hooks/hooks.json`). Config flag:
 
 ```json
-{ "float": { "autoFollow": true } }
+{ "float": { "autoFollow": true, "followFocus": true } }
 ```
+
 
 Manual controls:
 
@@ -155,6 +162,7 @@ node "$PLUGIN_ROOT/dist/src/index.js" float --cwd "$PWD" --session <session-id>
 node "$PLUGIN_ROOT/dist/src/index.js" float --stop --session <session-id>
 node "$PLUGIN_ROOT/dist/src/index.js" float --stop
 node "$PLUGIN_ROOT/dist/src/index.js" float --foreground   # debug, attached
+node "$PLUGIN_ROOT/dist/src/index.js" float --follow-focus 0  # keep always visible
 ```
 
 - Starts in background; launcher returns immediately
@@ -162,6 +170,68 @@ node "$PLUGIN_ROOT/dist/src/index.js" float --foreground   # debug, attached
 - Shows tools / agents / todos / MCP / skills / cost / duration
 - Drag anywhere to move
 - First macOS launch compiles a tiny helper with `swiftc` (Xcode CLT, one-time)
+
+### SessionStart hook exit 127
+
+If Codex shows `SessionStart hook (failed) hook exited with code 127`, the hook binary/script was not found.
+
+Codex runs plugin hooks with **`cwd` = your project directory** via `$SHELL -lc <command>` (not the plugin root). A bare `./scripts/...` path therefore only works inside this repo.
+
+codex-hud hooks use:
+
+```json
+{
+  "type": "command",
+  "command": "\"${PLUGIN_ROOT}/scripts/float-session-hook.sh\"",
+  "timeout": 20
+}
+```
+
+Codex substitutes `${PLUGIN_ROOT}` before spawn. The script also uses `#!/bin/bash` (not `env bash`) and resolves `node` by absolute path because hook `PATH` is minimal.
+
+`SessionEnd` timeouts are capped at **3s** by Codex (you may see `clamping SessionEnd hook timeout to 3s`).
+
+After changing hooks, reopen Codex and **Trust** hooks once if prompted.
+
+### Review hooks on startup
+
+Codex shows **Review hooks** when a hook is **new or changed**. Plugin hooks run outside the sandbox, so trust is required once.
+
+codex-hud registers:
+
+- `SessionStart` → open glass float for this session
+- `SessionEnd` → close that session’s float
+
+**What to do**
+
+1. Choose **Trust all and continue** (do **not** choose *Continue without trusting*)
+2. After a successful trust, the prompt should not return on every launch
+3. It **will** return again if:
+   - hook files change (`hooks/hooks.json` / `scripts/float-session-hook.sh`)
+   - the plugin is reinstalled or upgraded from a **git** marketplace
+   - trust rows under `[hooks.state."codex-hud@codex-hud:..."]` are missing `enabled = true`
+
+**Developers:** prefer a **local** marketplace so git refresh does not rematerialize hooks:
+
+```bash
+./scripts/install-local.sh
+# or:
+codex plugin marketplace remove codex-hud
+codex plugin marketplace add "$PWD"
+codex plugin add codex-hud@codex-hud
+```
+
+Trust state lives in `~/.codex/config.toml`:
+
+```toml
+[hooks.state."codex-hud@codex-hud:hooks/hooks.json:session_start:0:0"]
+trusted_hash = "sha256:…"
+enabled = true
+
+[hooks.state."codex-hud@codex-hud:hooks/hooks.json:session_end:0:0"]
+trusted_hash = "sha256:…"
+enabled = true
+```
 
 ## Switch preset
 
@@ -227,12 +297,14 @@ Key options mirror claude-hud:
 - `thresholds.*`, `colors.*`
 - `nativeStatusLine.*`
 - `float.autoFollow` (default `true` — session hooks open/close glass float)
+- `float.followFocus` (default `true` — hide float when bound Codex terminal/app is unfocused, macOS)
 
 ## How it works
 
 ```
 Codex TUI
   ├─ SessionStart/SessionEnd hooks  →  codex-hud hook  →  glass float (1:1)
+  ├─ terminal/app focus (macOS)     →  followFocus show/hide active float
   └─ ~/.codex/sessions/**/rollout-*.jsonl
               ↓
      codex-hud float / watch / once

@@ -30,6 +30,9 @@ export interface CliArgs {
   worker?: boolean;
   foreground?: boolean;
   stop?: boolean;
+  ownerPid?: number;
+  ownerAppPid?: number;
+  followFocus?: boolean;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -98,6 +101,17 @@ export function parseArgs(argv: string[]): CliArgs {
       case '-f':
         out.foreground = true;
         break;
+      case '--owner-pid':
+        out.ownerPid = Number(args.shift());
+        break;
+      case '--owner-app-pid':
+        out.ownerAppPid = Number(args.shift());
+        break;
+      case '--follow-focus': {
+        const v = (args.shift() || '1').toLowerCase();
+        out.followFocus = !(v === '0' || v === 'false' || v === 'no');
+        break;
+      }
       case '--stop':
         out.stop = true;
         break;
@@ -175,6 +189,14 @@ async function interactiveConfigure(existing: HudConfig): Promise<HudConfig> {
     config.nativeStatusLine.enabled = await askBool(
       'Enable native Codex statusline',
       config.nativeStatusLine.enabled,
+    );
+    config.float.autoFollow = await askBool(
+      'Auto-open float with each Codex session',
+      config.float.autoFollow !== false,
+    );
+    config.float.followFocus = await askBool(
+      'Hide float when switching away from Codex (macOS)',
+      config.float.followFocus !== false,
     );
 
     const preview = await buildFrame({
@@ -322,6 +344,9 @@ export async function runCli(argv: string[], env: NodeJS.ProcessEnv = process.en
       noGit: args.noGit,
       worker: args.worker,
       foreground: args.foreground,
+      ownerPid: args.ownerPid,
+      ownerAppPid: args.ownerAppPid,
+      followFocus: args.followFocus,
     });
     return 0;
   }

@@ -20,7 +20,7 @@
   "interface": {
     "displayName": "Codex HUD",
     "shortDescription": "1:1 glass floating HUD for Codex sessions",
-    "longDescription": "Auto-opens a glass floating multi-line HUD for each Codex session (SessionStart/SessionEnd hooks). Shows model, project, git, context, tools, agents, todos, MCP, skills, cost, and more. Optional native tui.status_line preset. Close with the \u00d7 button.",
+    "longDescription": "Auto-opens a glass floating multi-line HUD for each Codex session (SessionStart/SessionEnd hooks). Follows focus on macOS (hides when switching away from the bound Codex terminal). Shows model, project, git, context, tools, agents, todos, MCP, skills, cost, and more. Optional native tui.status_line preset. Close with the \u00d7 button.",
     "developerName": "codex-hud",
     "category": "Developer Tools",
     "capabilities": [
@@ -29,7 +29,7 @@
     ],
     "defaultPrompt": [
       "Set up codex-hud glass float for this machine",
-      "Configure codex-hud preset, language, and float auto-follow"
+      "Configure codex-hud preset, language, float auto-follow, and focus-follow"
     ],
     "brandColor": "#10B981"
   },

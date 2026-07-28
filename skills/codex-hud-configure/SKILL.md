@@ -1,6 +1,6 @@
 ---
 name: codex-hud-configure
-description: Reconfigure codex-hud presets, layout, language, native statusline, and glass float auto-follow.
+description: Reconfigure codex-hud presets, layout, language, native statusline, and glass float auto-follow / focus-follow.
 ---
 
 # codex-hud configure
@@ -33,13 +33,20 @@ node dist/src/index.js configure --native-statusline
 
 ## Glass float (1:1 with Codex)
 
-Float pairing is **on by default** after plugin install (`float.autoFollow: true`).
+Float pairing is **on by default** after plugin install:
+
+```json
+{ "float": { "autoFollow": true, "followFocus": true } }
+```
 
 ```bash
 # manual start / stop
 node dist/src/index.js float --cwd "$PWD" --session <session-id>
 node dist/src/index.js float --stop --session <session-id>
 node dist/src/index.js float --stop
+
+# keep always visible (disable focus hide)
+node dist/src/index.js float --cwd "$PWD" --follow-focus 0
 
 # disable auto open/close on session hooks
 # edit $CODEX_HOME/plugins/codex-hud/config.json → "float": { "autoFollow": false }
@@ -72,6 +79,7 @@ Edit `$CODEX_HOME/plugins/codex-hud/config.json`:
 | `lineLayout` | `expanded` \| `compact` |
 | `language` | `en` \| `zh-Hans` \| `zh-Hant` |
 | `float.autoFollow` | Session hooks open/close glass float |
+| `float.followFocus` | Hide when Codex terminal unfocused; show on focus (macOS) |
 | `nativeStatusLine.*` | Codex built-in single-line statusline |
 | `thresholds.*` / `colors.*` | Context warning tones |
 
@@ -80,3 +88,8 @@ Edit `$CODEX_HOME/plugins/codex-hud/config.json`:
 | full | yes | yes |
 | essential | yes | no |
 | minimal | no (context only) | no |
+
+## Review hooks
+
+If Codex asks to review hooks after a reinstall/upgrade, choose **Trust all and continue**.  
+Dev installs should use a **local** marketplace (`./scripts/install-local.sh`) to avoid git rematerialize loops. See `codex-hud-setup` → *Review hooks*.
